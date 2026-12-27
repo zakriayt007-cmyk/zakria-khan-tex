@@ -1,0 +1,23 @@
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.45 system-ui,sans-serif;background:#f4f2ec;color:#1d1d1b;padding-bottom:84px}
+header{background:#14342b;color:#fff;padding:14px 16px}
+header h1{margin:0;font-size:22px}
+header small{opacity:.75}
+main{max-width:820px;margin:0 auto;padding:12px}
+h2{font-size:18px;margin:16px 0 8px}
+.card{background:#fff;border-radius:12px;padding:12px;margin-bottom:10px;box-shadow:0 1px 3px #0001}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.grid .card{margin:0}
+.big{font-size:22px;font-weight:700}
+.muted{color:#6b6b66;font-size:14px}
+.row{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+label{display:block;margin-bottom:8px;font-size:14px}
+input,select{width:100%;padding:11px;border:1px solid #cfccc3;border-radius:8px;font-size:16px;background:#fff;margin-top:3px}
+button{font:inherit;border:0;border-radius:8px;padding:10px 14px;background:#14342b;color:#fff;cursor:pointer}
+button.ghost{background:#e8e5dc;color:#1d1d1b;padding:6px 10px;font-size:14px}
+button.full{width:100%}
+.low{color:#b3261e;font-weight:700}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #ddd;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+nav button{flex:1;background:none;color:#555;font-size:13px;padding:10px 2px}
+nav button.on{background:#14342b;color:#fff}
+@media(min-width:700px){.grid{grid-template-columns:repeat(4,1fr)}}
