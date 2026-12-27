@@ -82,12 +82,13 @@ function people() {
     <form class="card" data-form="person" data-list="${list}">
       ${field('name', 'Naam', e.name, 'required')}
       ${field('phone', 'Phone', e.phone, 'type="tel"')}
+      ${list === 'customers' ? field('city', 'City (shehar)', e.city) : ''}
       ${field('address', 'Pata', e.address)}
       <button class="full">${e.id ? 'Update' : 'Add'}</button>
     </form>
     ${data[list].map(p => {
       const bal = Logic.balance(data, p.id);
-      return `<div class="card"><div class="row"><div><b>${esc(p.name)}</b><div class="muted">${esc(p.phone)} ${esc(p.address)}</div></div>
+      return `<div class="card"><div class="row"><div><b>${esc(p.name)}</b><div class="muted">${[p.phone, p.city, p.address].filter(Boolean).map(esc).join(' · ')}</div></div>
       <div><button class="ghost" data-act="edit" data-id="${p.id}">Edit</button> <button class="ghost" data-act="del" data-list="${list}" data-id="${p.id}">X</button></div></div>
       <div class="row"><span>Baqi: <b>${rs(bal)}</b></span>${bal > 0 ? `<button class="ghost" data-act="pay" data-id="${p.id}">Payment likhein</button>` : ''}</div></div>`;
     }).join('')}`;
