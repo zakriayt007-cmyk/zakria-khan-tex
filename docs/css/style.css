@@ -35,6 +35,11 @@ nav button.on{background:#14342b;color:#fff}
 .calc{background:#f4f2ec;border-radius:8px;padding:8px 10px;margin-bottom:10px}
 .calc .row{padding:3px 0}
 .calc small{font-size:12px}
+[hidden]{display:none!important}
+button.tile{min-height:72px;font-size:17px;font-weight:700;border-radius:12px}
+.stock td,.stock th{text-align:right}
+.stock td:first-child,.stock th:first-child{text-align:left}
+.stock th:nth-child(2),.stock td:nth-child(2){text-align:right}
 @media print{
   header,nav,.noprint{display:none!important}
   body{background:#fff;padding:0}
