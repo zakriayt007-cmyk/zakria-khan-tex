@@ -2,8 +2,9 @@
 
 Clothing brand ka stock system (mobile aur computer dono par).
 
-- Kapray: naam, rang, size, khareed aur sale qeemat
-- Maal aaya / maal gaya, stock khud calculate hota hai
+- Kapray: naam, rang, size/arz, rate (1 meter)
+- Hisaab meter mein, saath than ki ginti
+- Maal aaya, aur bill (print / PDF / WhatsApp); stock khud calculate hota hai
 - Customers, suppliers aur baqi (udhaar)
 - Backup download aur restore
 

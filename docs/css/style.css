@@ -21,3 +21,8 @@ nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-t
 nav button{flex:1;background:none;color:#555;font-size:13px;padding:10px 2px}
 nav button.on{background:#14342b;color:#fff}
 @media(min-width:700px){.grid{grid-template-columns:repeat(4,1fr)}}
+.bill table{width:100%;border-collapse:collapse;margin:10px 0;font-size:14px}
+.bill th,.bill td{border-bottom:1px solid #ddd;padding:6px 3px;text-align:right}
+.bill th:first-child,.bill td:first-child{text-align:left}
+.bill h2{margin-top:0;text-align:center}
+@media print{header,nav,.noprint{display:none!important}body{background:#fff;padding:0}.card{box-shadow:none}}
