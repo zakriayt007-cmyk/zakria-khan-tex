@@ -2,9 +2,9 @@
 
 Clothing brand ka stock system (mobile aur computer dono par).
 
-- Kapray: naam, rang, size/arz, rate (1 meter)
+- New Product: name, than, meter, product rate, sell rate (product price, sell price aur munafa khud nikalta hai); than/meter shuru ka stock ban jata hai
 - Hisaab meter mein, saath than ki ginti
-- Maal aaya, aur bill (print / PDF / WhatsApp); stock khud calculate hota hai
+- Maal aaya, aur bill (print / PDF / WhatsApp): left se Than, Name, Meter, Rate, Total (meter x rate); stock khud calculate hota hai
 - Customers, suppliers aur baqi (udhaar)
 - Backup download aur restore
 

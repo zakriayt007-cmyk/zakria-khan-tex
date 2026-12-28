@@ -1,3 +1,4 @@
+const VERSION = 'v3'; // header mein dikhta hai, taake pata chale naya version chal raha hai
 let data = Storage.empty();
 let tab = 'home';
 let editing = null; // jis record ko badal rahe hain
@@ -7,7 +8,8 @@ let draft = newDraft(); // jo bill abhi ban raha hai
 
 const view = document.getElementById('view');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const rs = n => 'Rs ' + Math.round(n).toLocaleString('en-PK');
+const fmt = n => Math.round(n).toLocaleString('en-PK');
+const rs = n => 'Rs ' + fmt(n);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 const find = (list, id) => data[list].find(x => x.id === id);
@@ -18,10 +20,13 @@ const stockText = id => {
   return mtr(Logic.stock(data, id)) + (than > 0 ? ` · ${than} than` : '');
 };
 const itemOptions = () => data.items.map(i => `<option value="${i.id}">${esc(itemLabel(i))} (${stockText(i.id)})</option>`).join('');
-const thanField = () => field('than', 'Than (ginti, zaroori nahi)', '', 'type="number" inputmode="numeric" min="0" step="1"');
-const meterFields = () => thanField()
+const thanAttr = 'type="number" inputmode="numeric" min="0" step="1"';
+const meterFields = rateLabel => field('than', 'Than (ginti, zaroori nahi)', '', thanAttr)
   + field('qty', 'Meter', '', 'type="number" inputmode="decimal" min="0.01" step="0.01" required')
-  + field('price', 'Rate (1 meter)', '', num);
+  + field('price', rateLabel, '', num);
+// Bill ki ek line, left se: Than | Name | Meter | Rate | Total (meter x rate)
+const billHead = '<th>Than</th><th>Name</th><th>Meter</th><th>Rate</th><th>Total</th>';
+const lineCells = l => `<td>${l.than || '-'}</td><td>${esc(itemLabel(find('items', l.itemId)))}</td><td>${Logic.round(l.qty)}</td><td>${Logic.round(l.price)}</td><td>${fmt(Logic.amount(l))}</td>`;
 
 async function commit() {
   try { await Storage.save(data); }
@@ -54,19 +59,32 @@ function home() {
 }
 
 function items() {
-  const e = editing ? find('items', editing) : {};
-  return `<h2>${editing ? 'Kapra badlein' : 'Naya kapra'}</h2>
+  const e = editing ? find('items', editing) || {} : {};
+  const open = editing && data.moves.find(m => m.opening && m.itemId === editing);
+  return `<h2>${editing ? 'Product badlein' : 'New Product'}</h2>
   <form class="card" data-form="item">
-    ${field('name', 'Naam', e.name, 'required')}
-    ${field('color', 'Rang', e.color, 'required')}
+    ${field('name', 'Name', e.name, 'required')}
+    ${field('than', 'Than (ginti)', open?.than || '', thanAttr)}
+    ${field('qty', 'Meter', open?.qty || '', 'type="number" inputmode="decimal" min="0" step="0.01"')}
+    ${field('cost', 'Product rate (1 meter)', e.cost, num)}
+    ${field('price', 'Sell rate (1 meter)', e.price, num)}
+    <div class="calc">
+      <div class="row"><span>Product price<br><small class="muted">meter × product rate</small></span><b data-calc="cost">Rs 0</b></div>
+      <div class="row"><span>Sell price<br><small class="muted">meter × sell rate</small></span><b data-calc="sell">Rs 0</b></div>
+      <div class="row"><span>Munafa (profit)</span><b data-calc="profit">Rs 0</b></div>
+    </div>
+    <p class="muted">Than aur Meter is product ka shuru ka stock ban jayega. Baad mein naya maal "Maal Aaya" mein daalein.</p>
+    ${field('color', 'Rang (zaroori nahi)', e.color)}
     ${field('size', 'Size / arz (zaroori nahi)', e.size)}
-    ${field('cost', 'Khareed / banane ka rate (1 meter)', e.cost, num)}
-    ${field('price', 'Bechne ka rate (1 meter)', e.price, num)}
     <button class="full">Save</button>
   </form>
-  <h2>Kapray (${data.items.length})</h2>
-  ${data.items.map(i => `<div class="card row"><div><b>${esc(itemLabel(i))}</b><div class="muted">Stock ${stockText(i.id)} · Rate ${rs(i.price)}/m</div></div>
-    <div><button class="ghost" data-act="edit" data-id="${i.id}">Edit</button> <button class="ghost" data-act="del" data-list="items" data-id="${i.id}">X</button></div></div>`).join('')}`;
+  <h2>Products (${data.items.length})</h2>
+  ${data.items.map(i => {
+    const n = Logic.stock(data, i.id);
+    return `<div class="card row"><div><b>${esc(itemLabel(i))}</b>
+      <div class="muted">Stock ${stockText(i.id)}<br>Product rate ${rs(i.cost)}/m · Sell rate ${rs(i.price)}/m<br>Product price ${rs(n * i.cost)} · Sell price ${rs(n * i.price)}</div></div>
+      <div><button class="ghost" data-act="edit" data-id="${i.id}">Edit</button> <button class="ghost" data-act="del" data-list="items" data-id="${i.id}">X</button></div></div>`;
+  }).join('')}`;
 }
 
 function purchases() {
@@ -74,14 +92,14 @@ function purchases() {
   const form = data.items.length && data.suppliers.length ? `<form class="card" data-form="purchase">
       <label>Kapra<select name="itemId" required><option value="">Chunein</option>${itemOptions()}</select></label>
       <label>Supplier<select name="partyId" required><option value="">Chunein</option>${data.suppliers.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select></label>
-      ${meterFields()}
+      ${meterFields('Product rate (1 meter)')}
       ${field('paid', 'Abhi kitne paise diye', 0, num)}
       ${field('date', 'Tareekh', today(), 'type="date" required')}
       <button class="full">Save</button></form>`
     : '<div class="card">Pehle "Kapray" mein kapra aur "Log" mein supplier add karein.</div>';
   return `<h2>Maal aaya (khareed / tayyar)</h2>${form}<h2>History</h2>
   ${history.map(m => `<div class="card row"><div><b>${esc(itemLabel(find('items', m.itemId)))}</b>
-    <div class="muted">${esc(m.date)} · ${esc(find('suppliers', m.partyId)?.name)}<br>${m.than ? m.than + ' than · ' : ''}${mtr(m.qty)} × ${rs(m.price)} = ${rs(Logic.amount(m))} · Paid ${rs(m.paid)}</div></div>
+    <div class="muted">${esc(m.date)} · ${m.opening ? 'Shuru ka stock' : esc(find('suppliers', m.partyId)?.name)}<br>${m.than ? m.than + ' than · ' : ''}${mtr(m.qty)} × ${rs(m.price)} = ${rs(Logic.amount(m))}${m.opening ? '' : ' · Paid ' + rs(m.paid)}</div></div>
     <button class="ghost" data-act="delmove" data-id="${m.id}">X</button></div>`).join('') || '<div class="card muted">Abhi kuch nahi</div>'}`;
 }
 
@@ -89,26 +107,31 @@ const billNo = b => b.no ? `#${b.no}` : '';
 
 function billScreen(b) {
   const c = find('customers', b.partyId) || {};
+  const t = Logic.totals(b.lines);
   return `<button class="ghost noprint" data-act="back">← Wapas</button>
   <div class="card bill">
-    <h2>Khan Tex</h2>
-    <div class="row"><span>Bill ${billNo(b)}</span><span>${esc(b.date)}</span></div>
-    <div>${[c.name, c.city, c.phone].filter(Boolean).map(esc).join(' · ')}</div>
-    <table><tr><th>Kapra</th><th>Than</th><th>Meter</th><th>Rate</th><th>Raqam</th></tr>
-    ${b.lines.map(l => `<tr><td>${esc(itemLabel(find('items', l.itemId)))}</td><td>${l.than || '-'}</td><td>${Logic.round(l.qty)}</td><td>${Logic.round(l.price)}</td><td>${Logic.amount(l).toLocaleString('en-PK')}</td></tr>`).join('')}</table>
-    <div class="row big"><span>Total</span><span>${rs(b.total)}</span></div>
-    <div class="row"><span>Paid</span><span>${rs(b.paid)}</span></div>
-    <div class="row"><span>Is bill ka baqi</span><b>${rs(b.total - b.paid)}</b></div>
-    <div class="row"><span>Customer ka kul baqi</span><b>${rs(Logic.balance(data, b.partyId))}</b></div>
+    <div class="bill-top"><b>Khan Tex</b><span>Bill ${billNo(b)}</span></div>
+    <div class="bill-body">
+      <div class="row bill-meta"><div><b>${esc(c.name)}</b><div class="muted">${[c.city, c.phone].filter(Boolean).map(esc).join(' · ')}</div></div><span>${esc(b.date)}</span></div>
+      <table class="bt"><thead><tr>${billHead}</tr></thead>
+        <tbody>${b.lines.map(l => `<tr>${lineCells(l)}</tr>`).join('')}</tbody>
+        <tfoot><tr><td>${t.than || '-'}</td><td>Total</td><td>${t.meter}</td><td></td><td>${fmt(t.amount)}</td></tr></tfoot></table>
+      <div class="row"><span>Paid</span><span>${rs(b.paid)}</span></div>
+      <div class="row"><span>Is bill ka baqi</span><b>${rs(b.total - b.paid)}</b></div>
+      <div class="row"><span>Customer ka kul baqi</span><b>${rs(Logic.balance(data, b.partyId))}</b></div>
+    </div>
   </div>
   <div class="noprint"><button data-act="print">Print / PDF</button> <button data-act="whatsapp">WhatsApp par bhejein</button></div>`;
 }
 
 function billText(b) {
   const c = find('customers', b.partyId) || {};
-  return [`Khan Tex - Bill ${billNo(b)}`, `${b.date} - ${c.name || ''}`, '',
-    ...b.lines.map(l => `${itemLabel(find('items', l.itemId))}: ${l.than ? l.than + ' than, ' : ''}${mtr(l.qty)} x ${Logic.round(l.price)} = ${rs(Logic.amount(l))}`),
-    '', `Total: ${rs(b.total)}`, `Paid: ${rs(b.paid)}`, `Is bill ka baqi: ${rs(b.total - b.paid)}`, `Kul baqi: ${rs(Logic.balance(data, b.partyId))}`].join('\n');
+  const t = Logic.totals(b.lines);
+  return [`Khan Tex - Bill ${billNo(b)}`, `${b.date} - ${[c.name, c.city].filter(Boolean).join(', ')}`, '',
+    'Than | Name | Meter x Rate = Total',
+    ...b.lines.map(l => `${l.than || '-'} | ${itemLabel(find('items', l.itemId))} | ${Logic.round(l.qty)} x ${Logic.round(l.price)} = ${fmt(Logic.amount(l))}`),
+    '', `Total: ${t.than ? t.than + ' than, ' : ''}${t.meter} m = ${rs(t.amount)}`,
+    `Paid: ${rs(b.paid)}`, `Is bill ka baqi: ${rs(b.total - b.paid)}`, `Kul baqi: ${rs(Logic.balance(data, b.partyId))}`].join('\n');
 }
 
 function bills() {
@@ -120,11 +143,12 @@ function bills() {
   return `<h2>Naya bill</h2>
   <form class="card" data-form="line">
     <label>Kapra<select name="itemId" required><option value="">Chunein</option>${itemOptions()}</select></label>
-    ${meterFields()}
+    ${meterFields('Sell rate (1 meter)')}
     <button class="full">+ Bill mein daalein</button>
   </form>
-  ${draft.lines.map((l, n) => `<div class="card row"><div><b>${esc(itemLabel(find('items', l.itemId)))}</b><div class="muted">${l.than ? l.than + ' than · ' : ''}${mtr(l.qty)} × ${rs(l.price)} = ${rs(Logic.amount(l))}</div></div>
-    <button class="ghost" data-act="delline" data-id="${n}">X</button></div>`).join('')}
+  ${draft.lines.length ? `<div class="card"><table class="bt"><thead><tr>${billHead}<th></th></tr></thead><tbody>
+    ${draft.lines.map((l, n) => `<tr>${lineCells(l)}<td><button class="ghost" data-act="delline" data-id="${n}">X</button></td></tr>`).join('')}
+  </tbody></table></div>` : ''}
   <form class="card" data-form="bill">
     <div class="row big"><span>Total</span><span>${rs(total)}</span></div>
     <label>Customer<select name="partyId" required><option value="">Chunein</option>${data.customers.map(p => `<option value="${p.id}" ${p.id === draft.partyId ? 'selected' : ''}>${esc(p.name)}${p.city ? ' - ' + esc(p.city) : ''}</option>`).join('')}</select></label>
@@ -158,8 +182,22 @@ function people() {
   return section('customers', 'Customers') + section('suppliers', 'Suppliers');
 }
 
+// New Product form: meter x rate se product price, sell price aur munafa
+function updateCalc(form) {
+  const q = +form.qty.value || 0;
+  const cost = Logic.amount({ qty: q, price: +form.cost.value || 0 });
+  const sell = Logic.amount({ qty: q, price: +form.price.value || 0 });
+  form.querySelector('[data-calc=cost]').textContent = rs(cost);
+  form.querySelector('[data-calc=sell]').textContent = rs(sell);
+  const profit = form.querySelector('[data-calc=profit]');
+  profit.textContent = rs(sell - cost);
+  profit.classList.toggle('low', sell < cost);
+}
+
 function render() {
   view.innerHTML = { home, items, in: purchases, out: bills, people }[tab]();
+  const itemForm = view.querySelector('[data-form=item]');
+  if (itemForm) updateCalc(itemForm);
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
 }
 
@@ -198,9 +236,22 @@ view.addEventListener('submit', e => {
     draft = newDraft();
     openBill = billId;
     scrollTo(0, 0);
+  } else if (kind === 'item') {
+    const meters = +v.qty || 0, cost = +v.cost, price = +v.price;
+    const item = editing && find('items', editing);
+    const id = item ? item.id : uid();
+    const open = data.moves.find(m => m.opening && m.itemId === id); // shuru ka stock
+    if (item && Logic.round(Logic.stock(data, id) - (open ? open.qty : 0) + meters) < 0)
+      return alert('Shuru ka stock itna kam nahi ho sakta, kyunki maal bik chuka hai.');
+    const fields = { name: v.name, color: v.color, size: v.size, cost, price };
+    if (item) Object.assign(item, fields); else data.items.push({ id, ...fields });
+    const entry = { than: +v.than || 0, qty: meters, price: cost, paid: Logic.amount({ qty: meters, price: cost }) };
+    if (open && meters > 0) Object.assign(open, entry);
+    else if (open) data.moves = data.moves.filter(m => m !== open);
+    else if (meters > 0) data.moves.push({ id: uid(), type: 'in', opening: true, itemId: id, partyId: '', date: today(), ...entry });
+    editing = null;
   } else {
-    const list = kind === 'item' ? 'items' : form.dataset.list;
-    if (kind === 'item') { v.cost = +v.cost; v.price = +v.price; }
+    const list = form.dataset.list;
     const old = editing && find(list, editing);
     if (old) Object.assign(old, v); else data[list].push({ id: uid(), ...v });
     editing = null;
@@ -212,8 +263,13 @@ view.addEventListener('click', e => {
   const { act, id, list } = e.target.dataset;
   if (act === 'edit') { editing = id; render(); scrollTo(0, 0); }
   if (act === 'del') {
-    if (data.moves.some(m => m.itemId === id || m.partyId === id)) return alert('Is ki history maujood hai, pehle woh entries hatayein.');
-    if (confirm('Delete karein?')) { data[list] = data[list].filter(x => x.id !== id); editing = null; commit(); }
+    const used = data.moves.filter(m => m.itemId === id || m.partyId === id);
+    if (used.some(m => !m.opening)) return alert('Is ki history maujood hai, pehle woh entries hatayein.');
+    if (confirm('Delete karein?')) {
+      data[list] = data[list].filter(x => x.id !== id);
+      data.moves = data.moves.filter(m => !used.includes(m)); // sirf shuru ka stock hota hai to woh bhi hat jata hai
+      editing = null; commit();
+    }
   }
   if (act === 'delmove') {
     const m = find('moves', id);
@@ -257,6 +313,7 @@ view.addEventListener('click', e => {
 view.addEventListener('input', e => {
   const form = e.target.closest('[data-form]');
   if (form?.dataset.form === 'bill') draft[e.target.name] = e.target.value;
+  if (form?.dataset.form === 'item') updateCalc(form);
 });
 view.addEventListener('change', async e => {
   if (e.target.name === 'itemId') {
@@ -275,4 +332,5 @@ Storage.load()
   .then(d => { data = d; render(); })
   .catch(() => { view.innerHTML = '<div class="card">Data parha nahi ja saka. Browser ka data clear na karein.</div>'; document.getElementById('nav').hidden = true; });
 
+document.querySelector('header small').textContent += ' · ' + VERSION;
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

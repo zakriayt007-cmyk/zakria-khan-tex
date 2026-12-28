@@ -23,13 +23,21 @@ const Logic = {
     for (const l of lines) { l.paid = Math.min(paid, Logic.amount(l)); paid -= l.paid; }
     return lines;
   },
+  // Lines ka total: than, meter, raqam
+  totals(lines) {
+    return {
+      than: lines.reduce((n, l) => n + (l.than || 0), 0),
+      meter: Logic.round(lines.reduce((n, l) => n + l.qty, 0)),
+      amount: lines.reduce((n, l) => n + Logic.amount(l), 0)
+    };
+  },
   // Kisi customer/supplier ka baqi paisa
   balance(data, partyId) {
     return data.moves.filter(m => m.partyId === partyId)
       .reduce((n, m) => n + Logic.amount(m) - m.paid, 0);
   },
   canRemoveMove(data, move) {
-    return move.type === 'out' || Logic.stock(data, move.itemId) - move.qty >= 0;
+    return move.type === 'out' || Logic.round(Logic.stock(data, move.itemId) - move.qty) >= 0;
   },
   validBackup(d) {
     return !!d && ['items', 'customers', 'suppliers', 'moves'].every(k => Array.isArray(d[k]));
