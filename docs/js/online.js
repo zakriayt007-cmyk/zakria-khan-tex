@@ -63,7 +63,15 @@ function online() {
     ${field('category', 'Category (Lawn, Cotton, Wash & Wear...)', i.category)}
     ${field('description', 'Tafseel', i.description)}
     <button class="full">Save</button></form>`).join('') || empty('Pehle New Product add karein.')}
-  <div class="card"><button class="full" data-act="catalog">Shop file banayein (catalog.json)</button>
+  <div class="card"><button class="full" data-act="publish">Online karein</button><p id="publishStatus" class="muted"></p>
+    <form data-form="token">${field('token', secret.get('khantex.github') ? 'GitHub token (save hai; badalna ho to naya daalein)' : 'GitHub token', '', 'type="password" autocomplete="off"')}
+    <button class="ghost full">Token save karein</button></form>
+    <details><summary>Token kaise banayein (ek dafa)</summary><ol>
+      <li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub token page</a> kholein.</li>
+      <li>Repository access: <b>Only select repositories</b> → zakria-khan-tex.</li>
+      <li>Permissions: <b>Contents → Read and write</b>.</li>
+      <li><b>Generate token</b>, copy karke upar paste karein. Kisi ko na bhejein.</li></ol></details></div>
+  <div class="card"><b>Purana tareeqa (file khud upload)</b><button class="ghost full" data-act="catalog">Shop file banayein (catalog.json)</button>
     <p class="muted">Phir yahan upload karein (file ka naam <b>catalog.json</b> hi ho), aur "Commit changes" dabayein:</p>
     <a href="https://github.com/zakriayt007-cmyk/zakria-khan-tex/upload/main/docs/shop" target="_blank" rel="noopener">GitHub upload page</a>
     <p class="muted">Price ya stock badalne par nayi file bana kar dobara upload karein.</p></div>`;
@@ -122,7 +130,8 @@ async function buildCatalog() {
     });
   }
   const s = data.shop || {};
-  return { shop: { name: 'Zakria Khan Tex', whatsapp: s.whatsapp || '', address: s.address || '', note: s.note || '', delivery: Number(s.delivery) || 0 }, products };
+  const orders = s.ordersUrl && publicKey(s.ordersKey) ? { url: s.ordersUrl, key: s.ordersKey } : null;
+  return { shop: { orders, name: 'Zakria Khan Tex', whatsapp: s.whatsapp || '', address: s.address || '', note: s.note || '', delivery: Number(s.delivery) || 0 }, products };
 }
 
 async function downloadCatalog() {

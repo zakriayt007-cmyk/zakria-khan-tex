@@ -65,3 +65,5 @@ h2.row{align-items:baseline}
 .colour{display:flex;gap:10px;align-items:flex-start;border-bottom:1px solid #eee;padding:8px 0}
 .colour>div{flex:1}
 .colour .thumb{width:70px;height:88px}
+textarea{width:100%;font:12px monospace}
+details ol,.card ol{padding-left:20px}

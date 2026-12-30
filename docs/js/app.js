@@ -1,4 +1,4 @@
-const VERSION = 'v10'; // header mein dikhta hai, taake pata chale naya version chal raha hai
+const VERSION = 'v11'; // header mein dikhta hai, taake pata chale naya version chal raha hai
 let data = Storage.empty();
 let page = 'home';
 let editing = null; // jis record ko badal rahe hain
@@ -114,7 +114,7 @@ function home() {
   return `<div class="grid">
     ${btn('bill', 'New Bill')}${btn('product', 'New Product')}${btn('stock', 'Stock List')}${btn('daybook', 'Day Book')}
     ${btn('newcustomer', 'New Customer')}${btn('newsupplier', 'New Supplier')}${btn('purchase', 'Supplier Bill')}${btn('customers', 'Customer List')}${btn('suppliers', 'Supplier List')}
-    ${btn('balance', 'Balance Sheet')}${btn('banks', 'Banks / Cheque Book')}${btn('online', 'Online Shop')}</div>
+    ${btn('balance', 'Balance Sheet')}${btn('banks', 'Banks / Cheque Book')}${btn('online', 'Online Shop')}${btn('orders', 'Online Orders')}</div>
     <div class="card" style="margin-top:12px">
       ${row('Total stock', `${sum(stock, s => s.than)} than · ${mtr(sum(stock, s => s.meter))}`)}
       ${row('Customers se lena', rs(bal('customers')))}${row('Suppliers ko dena', rs(bal('suppliers')))}</div>
@@ -341,7 +341,7 @@ function balance() {
 }
 
 const pages = {
-  online,
+  online, orders,
   home, product, stock, purchase, bill, daybook, banks, balance,
   customers: () => partyList('customers', 'Customer'),
   suppliers: () => partyList('suppliers', 'Supplier'),
@@ -388,6 +388,7 @@ view.addEventListener('submit', e => {
   for (const k in v) if (typeof v[k] === 'string') v[k] = v[k].trim(); // file khane string nahi hote
   const kind = form.dataset.form;
   if (kind === 'web') return saveWeb(form);
+  if (['token', 'sql', 'ordersetup', 'login'].includes(kind)) return onlineForm(kind, v, form);
   // Day Book apne khane khud check karta hai
   if ('itemId' in v && !v.itemId) return alert('Product ka naam likh kar list mein se chunein.');
   if (kind !== 'payment' && 'partyId' in v && !v.partyId) return alert('Naam likh kar list mein se chunein.');
@@ -399,7 +400,7 @@ view.addEventListener('submit', e => {
     if (m.paid > Logic.amount(m)) return alert('Paid raqam total se zyada hai.');
     data.moves.push(m);
   } else if (kind === 'shop') {
-    data.shop = { whatsapp: v.whatsapp, address: v.address, note: v.note, delivery: Number(v.delivery) || 0 };
+    data.shop = { ...data.shop, whatsapp: v.whatsapp, address: v.address, note: v.note, delivery: Number(v.delivery) || 0 };
     alert('Tafseel save ho gayi.');
   } else if (kind === 'sline') {
     const q = Logic.quantity(v);
@@ -550,6 +551,8 @@ view.addEventListener('click', e => {
   }
   if (act === 'print') window.print();
   if (act === 'catalog') downloadCatalog();
+  if (act === 'publish') publishShop();
+  if (act.startsWith('order')) orderAction(act, id);
   if (act === 'delcolour') deleteColour(id, button.dataset.colour);
   if (act === 'whatsapp') {
     const b = Logic.bills(data).find(b => b.id === openBill);

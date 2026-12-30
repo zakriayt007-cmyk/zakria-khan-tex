@@ -12,7 +12,8 @@ const colour = (p, id) => (p.colors || []).find(c => c.id === id);
 const lineName = l => find(l.id).name + (l.color ? ' - ' + colour(find(l.id), l.color).name : find(l.id).color ? ' (' + find(l.id).color + ')' : '');
 const subtotal = () => cart.reduce((n, l) => n + lineTotal(l), 0);
 const delivery = () => Math.max(0, Number(shop.delivery) || 0);
-const photo = p => /^data:image\//.test(p.photo || '') ? `<img src="${esc(p.photo)}" alt="${esc(p.name)}" loading="lazy">` : esc(p.name.slice(0, 2).toUpperCase());
+const hasPhoto = p => /^(data:image\/|p\/[a-f0-9]+\.jpg$)/.test(p.photo || '');
+const photo = p => hasPhoto(p) ? `<img src="${esc(p.photo)}" alt="${esc(p.name)}" loading="lazy">` : esc(p.name.slice(0, 2).toUpperCase());
 
 let shop = {}, products = [], category = '';
 let cart = [];
@@ -72,7 +73,7 @@ function toggleColour(button) {
   const form = $('add');
   if (!form) return;
   const p = find(form.dataset.id), c = colour(p, button.dataset.colour);
-  if (/^data:image\//.test(c.photo || '')) $('big').innerHTML = photo(c);
+  if (hasPhoto(c)) $('big').innerHTML = photo(c);
   if (!c.available) return;
   if (picked.has(c.id)) picked.delete(c.id); else picked.set(c.id, 4);
   button.classList.toggle('on', picked.has(c.id));
@@ -102,8 +103,8 @@ function openCart() {
       <label>Phone<input name="phone" type="tel" required></label>
       <label>City<input name="city" required></label>
       <label>Pata<textarea name="address" rows="2" required></textarea></label>
-      <button class="full">WhatsApp par order bhejein</button>
-      <p class="muted">WhatsApp khulega, wahan "Send" dabayein. Dukaan order, delivery aur payment confirm karegi.</p></form>`
+      <button class="full">${shop.orders?.url ? 'Order karein' : 'WhatsApp par order bhejein'}</button>
+      <p class="muted">${shop.orders?.url ? '' : 'WhatsApp khulega, wahan "Send" dabayein. '}Dukaan order, delivery aur payment confirm karegi.</p></form>`
       : '<p class="muted">Online order abhi shuru nahi hua.</p>'}`}</div>`);
 }
 
@@ -137,8 +138,34 @@ $('sheet').addEventListener('submit', e => {
   const total = subtotal() + delivery();
   const text = [`*Naya order - ${shop.name}*`, '', ...cart.map((l, i) => `${i + 1}. ${lineName(l)}: ${lineText(l)} = ${rs(lineTotal(l))}`),
     '', ...(delivery() ? [`Kapron ka total: ${rs(subtotal())}`, `Delivery fee: ${rs(delivery())}`] : []), `Total: ${rs(total)}`, '', `Naam: ${v.name}`, `Phone: ${v.phone}`, `City: ${v.city}`, `Pata: ${v.address}`].join('\n');
-  window.open(`https://wa.me/${waNumber(shop.whatsapp)}?text=${encodeURIComponent(text)}`, '_blank');
+  const link = `https://wa.me/${waNumber(shop.whatsapp)}?text=${encodeURIComponent(text)}`;
+  if (!shop.orders?.url) return window.open(link, '_blank');
+  sendOrder(form, link, {
+    ...v, total, delivery: delivery(),
+    items: cart.map(l => ({ name: lineName(l), qty: lineText(l), amount: lineTotal(l) }))
+  });
 });
+
+// Order seedha dukaan ke andar. Na ja sake to WhatsApp wala raasta.
+async function sendOrder(form, link, order) {
+  const button = form.querySelector('button');
+  button.disabled = true;
+  button.textContent = 'Order bheja ja raha hai...';
+  const whatsapp = `<a class="cta" href="${esc(link)}" target="_blank" rel="noopener">WhatsApp par bhejein</a>`;
+  try {
+    const r = await fetch(`${shop.orders.url}/rest/v1/orders`, {
+      method: 'POST', headers: { apikey: shop.orders.key, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      body: JSON.stringify({ name: order.name, phone: order.phone, city: order.city, address: order.address, items: order.items, total: order.total, delivery: order.delivery })
+    });
+    if (!r.ok) throw new Error();
+    cart = []; saveCart();
+    show(`<div class="body"><h2>Shukriya! Order mil gaya.</h2><p>Dukaan aap se phone par rabta karegi.</p>${whatsapp}<p class="muted">WhatsApp par bhejna zaroori nahi.</p></div>`);
+  } catch {
+    button.disabled = false;
+    button.textContent = 'Dobara koshish karein';
+    button.insertAdjacentHTML('afterend', `<p>Order nahi gaya. ${whatsapp}</p>`);
+  }
+}
 
 fetch('catalog.json', { cache: 'no-cache' })
   .then(r => { if (!r.ok) throw new Error(); return r.json(); })
