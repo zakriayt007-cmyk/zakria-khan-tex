@@ -1,4 +1,4 @@
-const VERSION = 'v7'; // header mein dikhta hai, taake pata chale naya version chal raha hai
+const VERSION = 'v8'; // header mein dikhta hai, taake pata chale naya version chal raha hai
 let data = Storage.empty();
 let page = 'home';
 let editing = null; // jis record ko badal rahe hain
@@ -113,7 +113,7 @@ function home() {
   const btn = (to, label) => `<button class="tile" data-act="go" data-id="${to}">${label}</button>`;
   return `<div class="grid">
     ${btn('bill', 'New Bill')}${btn('product', 'New Product')}${btn('stock', 'Stock List')}${btn('daybook', 'Day Book')}
-    ${btn('newcustomer', 'New Customer')}${btn('newsupplier', 'New Supplier')}${btn('purchase', 'Supplier Bill')}${btn('khata', 'Customer / Supplier List')}
+    ${btn('newcustomer', 'New Customer')}${btn('newsupplier', 'New Supplier')}${btn('purchase', 'Supplier Bill')}${btn('customers', 'Customer List')}${btn('suppliers', 'Supplier List')}
     ${btn('balance', 'Balance Sheet')}${btn('banks', 'Banks / Cheque Book')}</div>
     <div class="card" style="margin-top:12px">
       ${row('Total stock', `${sum(stock, s => s.than)} than · ${mtr(sum(stock, s => s.meter))}`)}
@@ -300,12 +300,19 @@ function partyForm(list, title) {
   </form>`;
 }
 
-function khata() {
-  const section = (list, title) => `<h2>${title} (${data[list].length})</h2>
-    ${data[list].map(p => `<div class="card"><div class="row"><div><b>${esc(p.name)}</b><div class="muted">${[p.phone, p.city, p.address].filter(Boolean).map(esc).join(' · ')}</div></div>
-      <div><button class="ghost" data-act="editparty" data-list="${list}" data-id="${p.id}">Edit</button> <button class="ghost" data-act="del" data-list="${list}" data-id="${p.id}">X</button></div></div>
-      <div class="row"><span>Baqi: <b>${rs(Logic.balance(data, p.id))}</b></span><button class="ghost" data-act="pay" data-id="${p.id}">Payment likhein</button></div></div>`).join('') || empty('Abhi koi nahi')}`;
-  return section('customers', 'Customers') + section('suppliers', 'Suppliers');
+// Customer ya supplier ki list, har naam ka total aur sab ka total
+function partyList(list, title) {
+  const rows = data[list].map(p => {
+    const total = sum(data.moves.filter(m => m.partyId === p.id), Logic.net);
+    const baqi = Logic.balance(data, p.id);
+    return { p, total, paid: total - baqi, baqi };
+  });
+  const totals = r => `${row('Total bill', rs(r.total))}${row('Paid', rs(r.paid))}${row('Baqi', rs(r.baqi))}`;
+  return `<h2>${title} List (${rows.length})</h2>
+  <div class="card total"><b>Sab ${title.toLowerCase()}s ka total</b>${totals({ total: sum(rows, r => r.total), paid: sum(rows, r => r.paid), baqi: sum(rows, r => r.baqi) })}</div>
+  ${rows.map(r => `<div class="card"><div class="row"><div><b>${esc(r.p.name)}</b><div class="muted">${[r.p.phone, r.p.city, r.p.address].filter(Boolean).map(esc).join(' · ')}</div></div>
+    <div><button class="ghost" data-act="editparty" data-list="${list}" data-id="${r.p.id}">Edit</button> <button class="ghost" data-act="del" data-list="${list}" data-id="${r.p.id}">X</button></div></div>
+    ${totals(r)}<button class="ghost" data-act="pay" data-id="${r.p.id}">Payment likhein</button></div>`).join('') || empty('Abhi koi nahi')}`;
 }
 
 function balance() {
@@ -334,7 +341,9 @@ function balance() {
 }
 
 const pages = {
-  home, product, stock, purchase, bill, daybook, banks, khata, balance,
+  home, product, stock, purchase, bill, daybook, banks, balance,
+  customers: () => partyList('customers', 'Customer'),
+  suppliers: () => partyList('suppliers', 'Supplier'),
   newcustomer: () => partyForm('customers', 'Customer'),
   newsupplier: () => partyForm('suppliers', 'Supplier')
 };
@@ -467,7 +476,7 @@ view.addEventListener('submit', e => {
   } else {
     const list = form.dataset.list;
     const old = editing && find(list, editing);
-    if (old) { Object.assign(old, v); editing = null; page = 'khata'; }
+    if (old) { Object.assign(old, v); editing = null; page = list; }
     else { data[list].push({ id: uid(), ...v }); alert(v.name + ' add ho gaya.'); }
   }
   commit();
