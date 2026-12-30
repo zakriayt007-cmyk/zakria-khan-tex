@@ -1,4 +1,4 @@
-const VERSION = 'v5'; // header mein dikhta hai, taake pata chale naya version chal raha hai
+const VERSION = 'v6'; // header mein dikhta hai, taake pata chale naya version chal raha hai
 let data = Storage.empty();
 let page = 'home';
 let editing = null; // jis record ko badal rahe hain
@@ -111,7 +111,7 @@ function home() {
   return `<div class="grid">
     ${btn('bill', 'New Bill')}${btn('product', 'New Product')}${btn('stock', 'Stock List')}${btn('daybook', 'Day Book')}
     ${btn('newcustomer', 'New Customer')}${btn('newsupplier', 'New Supplier')}${btn('purchase', 'Maal Aaya')}${btn('khata', 'Customer / Supplier List')}
-    ${btn('balance', 'Balance Sheet')}</div>
+    ${btn('balance', 'Balance Sheet')}${btn('banks', 'Banks / Cheque Book')}</div>
     <div class="card" style="margin-top:12px">
       ${row('Total stock', `${sum(stock, s => s.than)} than · ${mtr(sum(stock, s => s.meter))}`)}
       ${row('Customers se lena', rs(bal('customers')))}${row('Suppliers ko dena', rs(bal('suppliers')))}</div>
@@ -184,7 +184,7 @@ function billScreen(b) {
   const gross = Logic.totals(b.lines).amount;
   return `<button class="ghost noprint" data-act="back">← Wapas</button>
   <div class="card bill">
-    <div class="bill-top"><b>Khan Tex</b><span>Bill ${billNo(b)}</span></div>
+    <div class="bill-top"><div class="brand">Zakria Khan Tex</div><div class="bill-no">Bill ${billNo(b)}</div></div>
     <div class="bill-body">
       <div class="row bill-meta"><div><b>${esc(c.name)}</b><div class="muted">${[c.city, c.phone].filter(Boolean).map(esc).join(' · ')}</div></div><span>${esc(b.date)}</span></div>
       <table class="bt"><thead><tr>${billHead}</tr></thead><tbody>${b.lines.map(l => `<tr>${lineCells(l)}</tr>`).join('')}</tbody>${lineTotal(b.lines)}</table>
@@ -194,6 +194,7 @@ function billScreen(b) {
       ${row('Is bill ka baqi', rs(b.total - b.paid))}
       ${row('Customer ka kul baqi (abhi)', rs(Logic.balance(data, b.partyId)))}
     </div>
+    <div class="bill-foot">★ Guaranteed Colour ★</div>
   </div>
   <div class="noprint"><button data-act="print">Print / PDF</button> <button data-act="whatsapp">WhatsApp par bhejein</button></div>`;
 }
@@ -201,12 +202,12 @@ function billScreen(b) {
 function billText(b) {
   const c = find('customers', b.partyId) || {};
   const t = Logic.totals(b.lines);
-  return [`Khan Tex - Bill ${billNo(b)}`, `${b.date} - ${[c.name, c.city].filter(Boolean).join(', ')}`, '',
+  return [`*Zakria Khan Tex* - Bill ${billNo(b)}`, `${b.date} - ${[c.name, c.city].filter(Boolean).join(', ')}`, '',
     'Than | Name | Meter x Rate = Total',
     ...b.lines.map(l => `${l.than || '-'} | ${itemLabel(find('items', l.itemId))}${detail(l) ? ` (${detail(l)})` : ''} | ${Logic.round(l.qty)} x ${Logic.round(l.price)} = ${fmt(Logic.amount(l))}`),
     '', `Total: ${t.than ? t.than + ' than, ' : ''}${t.meter} m = ${rs(t.amount)}`,
     ...(t.amount !== b.total ? [`Discount: ${rs(t.amount - b.total)}`, `Bill total: ${rs(b.total)}`] : []),
-    `Paid: ${rs(b.paid)}`, `Is bill ka baqi: ${rs(b.total - b.paid)}`, `Kul baqi: ${rs(Logic.balance(data, b.partyId))}`].join('\n');
+    `Paid: ${rs(b.paid)}`, `Is bill ka baqi: ${rs(b.total - b.paid)}`, `Kul baqi: ${rs(Logic.balance(data, b.partyId))}`, '', 'Guaranteed Colour'].join('\n');
 }
 
 function bill() {
@@ -237,32 +238,6 @@ function bill() {
   <h2>Purane bill</h2>
   ${all.slice().reverse().map(b => `<div class="card row"><div><b>${billNo(b)} ${esc(find('customers', b.partyId)?.name)}</b><div class="muted">${esc(b.date)} · ${rs(b.total)} · Paid ${rs(b.paid)}</div></div>
     <div><button class="ghost" data-act="showbill" data-id="${b.id}">Dekhein</button> <button class="ghost" data-act="delbill" data-id="${b.id}">X</button></div></div>`).join('') || empty('Abhi koi bill nahi')}`;
-}
-
-function daybook() {
-  const date = bookDate || today();
-  const kind = payFor && find('suppliers', payFor) ? 'suppliers' : 'customers';
-  const pays = data.payments.filter(p => p.date === date);
-  const bills = Logic.bills(data).filter(b => b.date === date);
-  const buys = data.moves.filter(m => m.type === 'in' && !m.opening && m.date === date);
-  const cashIn = sum(bills, b => b.paid) + sum(pays.filter(p => p.kind === 'customers'), p => p.amount);
-  const cashOut = sum(buys, m => m.paid) + sum(pays.filter(p => p.kind === 'suppliers'), p => p.amount);
-  const line = (title, detail, amount, extra = '') => `<div class="card row"><div><b>${esc(title)}</b><div class="muted">${detail}</div></div><div><b>${amount}</b> ${extra}</div></div>`;
-  return `<h2>Day Book</h2>
-  <form class="card" data-form="payment">
-    ${select('kind', 'Entry', [['customers', 'Customer ne paise diye'], ['suppliers', 'Supplier ko payment ki']], kind)}
-    ${picker('partyId', 'Naam', kind, payFor)}
-    ${field('amount', 'Raqam', '', 'type="number" inputmode="numeric" min="1" step="1" required')}
-    ${field('note', 'Note (cash, bank, ...)')}
-    ${field('date', 'Tareekh', date, 'type="date" required')}
-    <button class="full">Entry save karein</button>
-  </form>
-  <div class="card">${field('bookDate', 'Kis din ka hisaab dekhna hai', date, 'type="date"')}
-    ${row('Paise aaye', rs(cashIn))}${row('Paise gaye', rs(cashOut))}${row('Baqi (aaye - gaye)', rs(cashIn - cashOut))}</div>
-  ${pays.map(p => line(find(p.kind, p.partyId)?.name || '?', (p.kind === 'customers' ? 'Customer se aaye' : 'Supplier ko diye') + (p.note ? ' · ' + esc(p.note) : ''), rs(p.amount), `<button class="ghost" data-act="delpay" data-id="${p.id}">X</button>`)).join('')}
-  ${bills.map(b => line(find('customers', b.partyId)?.name || '?', `Bill ${billNo(b)} · total ${rs(b.total)}`, rs(b.paid))).join('')}
-  ${buys.map(m => line(find('suppliers', m.partyId)?.name || '?', `Maal aaya · total ${rs(Logic.amount(m))}`, rs(m.paid))).join('')}
-  ${pays.length || bills.length || buys.length ? '' : empty('Is din koi entry nahi')}`;
 }
 
 function partyForm(list, title) {
@@ -304,14 +279,14 @@ function balance() {
     ${row('Suppliers ko dena', rs(pos(supp)))}${row('Customer ka advance', rs(neg(cust)))}${row('Total', rs(dues))}</div>
   <div class="card big row"><span>Net (lena - dena)</span><span>${rs(assets - dues)}</span></div>
   <div class="card"><b>Sale aur munafa</b>${row('Total sale', rs(sold))}${row('Us maal ki lagat', rs(soldCost))}${row('Munafa', rs(sold - soldCost))}</div>
-  <div class="card"><b>Paise (app ki entries se)</b>${row('Aaye', rs(cashIn))}${row('Gaye', rs(cashOut))}${row('Farq', rs(cashIn - cashOut))}
+  <div class="card"><b>Paise (app ki entries se)</b>${row('Aaye', rs(cashIn))}${row('Gaye', rs(cashOut))}${row('Farq', rs(cashIn - cashOut))}${row('Cheque hath mein', rs(sum(chequesInHand(), p => p.amount)))}
     <div class="muted">Dukaan ke kharche aur pehle se mojood cash is mein shamil nahi.</div></div>
   <div class="card"><b>Customers</b>${list(cust, 'advance')}</div>
   <div class="card"><b>Suppliers</b>${list(supp, 'advance')}</div>`;
 }
 
 const pages = {
-  home, product, stock, purchase, bill, daybook, khata, balance,
+  home, product, stock, purchase, bill, daybook, banks, khata, balance,
   newcustomer: () => partyForm('customers', 'Customer'),
   newsupplier: () => partyForm('suppliers', 'Supplier')
 };
@@ -329,6 +304,7 @@ function updateForm(form) {
       put('cost', cost); put('sell', sell); put('profit', sell - cost);
     }
   }
+  if (form.dataset.form === 'payment') updatePayment(form);
   if (form.dataset.form === 'bill') {
     form.querySelector('[data-calc=net]').textContent = rs(Math.max(0, Logic.totals(draft.lines).amount - discountOf(draft)));
   }
@@ -352,8 +328,9 @@ view.addEventListener('submit', e => {
   const v = Object.fromEntries(new FormData(form));
   for (const k in v) v[k] = v[k].trim();
   const kind = form.dataset.form;
+  // Day Book apne khane khud check karta hai
   if ('itemId' in v && !v.itemId) return alert('Product ka naam likh kar list mein se chunein.');
-  if ('partyId' in v && !v.partyId) return alert('Naam likh kar list mein se chunein.');
+  if (kind !== 'payment' && 'partyId' in v && !v.partyId) return alert('Naam likh kar list mein se chunein.');
 
   if (kind === 'purchase') {
     const q = Logic.quantity(v);
@@ -385,10 +362,16 @@ view.addEventListener('submit', e => {
     openBill = billId;
     scrollTo(0, 0);
   } else if (kind === 'payment') {
-    const amount = +v.amount, owed = Logic.balance(data, v.partyId);
-    if (amount > owed && !confirm(`Baqi ${rs(owed)} hai. Zyada raqam advance likhi jayegi. Theek hai?`)) return;
-    data.payments.push({ id: uid(), kind: v.kind, partyId: v.partyId, amount, note: v.note, date: v.date });
+    if (!savePayment(v)) return;
     bookDate = v.date; payFor = '';
+  } else if (kind === 'bank') {
+    data.banks.push({ id: uid(), name: v.name, account: v.account, books: [] });
+  } else if (kind === 'book') {
+    const digits = /^\d+$/;
+    if (!digits.test(v.from) || !digits.test(v.to) || +v.to < +v.from || +v.to - +v.from > 999) return alert('Cheque number sahi likhein (sirf hindse).');
+    const bank = find('banks', form.dataset.id);
+    if (bank.books.some(b => +v.from <= +b.to && +v.to >= +b.from)) return alert('Yeh number pehle wali cheque book mein hain.');
+    bank.books.push({ from: v.from, to: v.to });
   } else if (kind === 'item') {
     let q = Logic.quantity(v);
     // quantity ke khane nahi badle to shuru ka stock jaisa tha waisa rahe
@@ -450,9 +433,17 @@ view.addEventListener('click', e => {
     if (!Logic.canRemoveMove(data, m)) return alert('Yeh maal bik chuka hai, pehle sale entry hatayein.');
     if (confirm('Entry delete karein?')) { data.moves = data.moves.filter(x => x.id !== id); commit(); }
   }
-  if (act === 'delpay' && confirm('Payment entry delete karein?')) { data.payments = data.payments.filter(p => p.id !== id); commit(); }
+  if (act === 'delpay') {
+    if (data.payments.some(p => p.sourceId === id)) return alert('Yeh cheque jama ho chuka hai ya kisi ko diya ja chuka hai. Pehle woh entry hatayein.');
+    if (confirm('Payment entry delete karein?')) { data.payments = data.payments.filter(p => p.id !== id); commit(); }
+  }
+  if (act === 'delbank') {
+    if (data.payments.some(p => p.bankId === id)) return alert('Is bank ki entries mojood hain, pehle woh hatayein.');
+    if (confirm('Bank delete karein?')) { data.banks = data.banks.filter(b => b.id !== id); commit(); }
+  }
+  if (act === 'delbook' && confirm('Cheque book hatayein?')) { find('banks', id).books.splice(+button.dataset.n, 1); commit(); }
   if (act === 'delline') { draft.lines.splice(+id, 1); render(); }
-  if (act === 'showbill') { openBill = id; render(); scrollTo(0, 0); }
+  if (act === 'showbill') { remember('bill'); page = 'bill'; openBill = id; render(); scrollTo(0, 0); }
   if (act === 'back') { openBill = null; render(); }
   if (act === 'delbill' && confirm('Poora bill delete karein? Maal stock mein wapas aa jayega.')) {
     data.moves = data.moves.filter(m => m.type !== 'out' || (m.billId || m.id) !== id); commit();

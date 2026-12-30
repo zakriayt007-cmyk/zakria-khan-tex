@@ -2,7 +2,7 @@
 // to sirf is file ka load() aur save() badalna hai (baqi app waisi rahegi).
 const Storage = (() => {
   const KEY = 'khantex.v1';
-  const empty = () => ({ items: [], customers: [], suppliers: [], moves: [], payments: [], lastBill: 0 });
+  const empty = () => ({ items: [], customers: [], suppliers: [], moves: [], payments: [], banks: [], lastBill: 0 });
   return {
     empty,
     async load() {
