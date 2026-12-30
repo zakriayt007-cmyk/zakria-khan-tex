@@ -34,7 +34,7 @@ dialog{border:0;border-radius:14px;padding:0;width:min(480px,94vw);max-height:92
 dialog::backdrop{background:#0009}
 .body{padding:14px}
 .body h2{margin:0 0 4px;font-family:Georgia,serif}
-.close{position:sticky;top:8px;float:right;margin:8px;z-index:1;background:#fff;color:#1d1d1b;box-shadow:0 1px 6px #0004;padding:6px 12px}
+.close{position:sticky;top:8px;display:block;width:42px;height:36px;margin:8px 8px -44px auto;z-index:3;background:#fff;color:#1d1d1b;box-shadow:0 1px 6px #0004;padding:0}
 .row{display:flex;justify-content:space-between;gap:8px;align-items:center;margin:10px 0}
 .full{width:100%;margin-top:8px}
 .body label{display:block;font-size:14px;margin-top:8px}
