@@ -1,4 +1,4 @@
-const VERSION = 'v6'; // header mein dikhta hai, taake pata chale naya version chal raha hai
+const VERSION = 'v7'; // header mein dikhta hai, taake pata chale naya version chal raha hai
 let data = Storage.empty();
 let page = 'home';
 let editing = null; // jis record ko badal rahe hain
@@ -33,11 +33,11 @@ async function commit() {
 
 // Phone ka back button pichle page par le jaye
 function remember(next) { if (next !== page) history.pushState({ page: next }, ''); }
-window.addEventListener('popstate', e => { page = e.state?.page || 'home'; editing = null; openBill = null; payFor = ''; render(); });
+window.addEventListener('popstate', e => { page = e.state?.page || 'home'; editing = null; openBill = null; openBuy = null; payFor = ''; render(); });
 
 function go(next) {
   remember(next);
-  page = next; editing = null; openBill = null; payFor = '';
+  page = next; editing = null; openBill = null; openBuy = null; payFor = '';
   render(); scrollTo(0, 0);
 }
 
@@ -68,6 +68,7 @@ function showHits(input) {
   const name = input.value.trim();
   const exists = data[list].some(x => x.name.toLowerCase() === name.toLowerCase());
   box.innerHTML = found.map(x => `<button type="button" class="hit" data-act="hit" data-id="${x.id}">${esc(pickLabel(list, x))} <small class="muted">${esc(extra(x))}</small></button>`).join('')
+    + (input.form.dataset.form === 'sline' && list === 'items' && name && !exists ? `<button type="button" class="hit" data-act="newprod">+ "${esc(name)}" naya product</button>` : '')
     + (list !== 'items' && name && !exists ? `<button type="button" class="hit" data-act="quickadd">+ "${esc(name)}" naya ${list === 'customers' ? 'customer' : 'supplier'} banayein</button>` : '')
     || '<div class="muted">Koi nahi mila</div>';
 }
@@ -80,8 +81,10 @@ function choose(box, id) {
   if (list === 'items') { // product chunte hi rate aur than ka standard bhar dein
     form.price.value = form.dataset.form === 'line' ? x.price : x.cost;
     form.perThan.value = x.perThan || '';
+    if (form.sell) form.sell.value = x.price;
   }
   if (form.dataset.form === 'bill') draft.partyId = id;
+  if (form.dataset.form === 'sbill') buy.partyId = id;
   updateForm(form);
 }
 
@@ -110,7 +113,7 @@ function home() {
   const btn = (to, label) => `<button class="tile" data-act="go" data-id="${to}">${label}</button>`;
   return `<div class="grid">
     ${btn('bill', 'New Bill')}${btn('product', 'New Product')}${btn('stock', 'Stock List')}${btn('daybook', 'Day Book')}
-    ${btn('newcustomer', 'New Customer')}${btn('newsupplier', 'New Supplier')}${btn('purchase', 'Maal Aaya')}${btn('khata', 'Customer / Supplier List')}
+    ${btn('newcustomer', 'New Customer')}${btn('newsupplier', 'New Supplier')}${btn('purchase', 'Supplier Bill')}${btn('khata', 'Customer / Supplier List')}
     ${btn('balance', 'Balance Sheet')}${btn('banks', 'Banks / Cheque Book')}</div>
     <div class="card" style="margin-top:12px">
       ${row('Total stock', `${sum(stock, s => s.than)} than · ${mtr(sum(stock, s => s.meter))}`)}
@@ -145,28 +148,73 @@ function stock() {
   if (!data.items.length) return '<h2>Stock List</h2>' + empty('Abhi koi product nahi');
   const all = data.items.map(i => ({ i, ...Logic.thanStock(data, i) }));
   return `<h2>Stock List</h2>
-  <div class="card"><table class="bt stock"><thead><tr><th>Product</th><th>Than</th><th>Meter</th></tr></thead>
-    <tbody>${all.map(s => `<tr><td>${esc(itemLabel(s.i))}<div class="muted">${s.i.perThan ? `1 than = ${s.i.perThan} m` : 'Non-standard'}${s.loose ? ` · khula ${s.loose} m` : ''}</div></td><td>${s.than}</td><td class="${s.meter <= 20 ? 'low' : ''}">${s.meter}</td></tr>`).join('')}</tbody>
-    <tfoot><tr><td>Total</td><td>${sum(all, s => s.than)}</td><td>${Logic.round(sum(all, s => s.meter))}</td></tr></tfoot></table></div>
+  <div class="card"><table class="bt stock"><thead><tr><th>Product</th><th>Than</th><th>Meter</th><th>Sell</th></tr></thead>
+    <tbody>${all.map(s => `<tr><td>${esc(itemLabel(s.i))}<div class="muted">${s.i.perThan ? `1 than = ${s.i.perThan} m` : 'Non-standard'}${s.loose ? ` · khula ${s.loose} m` : ''}</div></td><td>${s.than}</td><td class="${s.meter <= 20 ? 'low' : ''}">${s.meter}</td><td>${fmt(s.i.price)}</td></tr>`).join('')}</tbody>
+    <tfoot><tr><td>Total</td><td>${sum(all, s => s.than)}</td><td>${Logic.round(sum(all, s => s.meter))}</td><td></td></tr></tfoot></table></div>
   <h2>Product badlein</h2>
-  ${data.items.map(i => `<div class="card row"><div><b>${esc(itemLabel(i))}</b><div class="muted">Product rate ${rs(i.cost)} · Sell rate ${rs(i.price)}</div></div>
-    <div><button class="ghost" data-act="edititem" data-id="${i.id}">Edit</button> <button class="ghost" data-act="del" data-list="items" data-id="${i.id}">X</button></div></div>`).join('')}`;
+  ${data.items.map(i => `<div class="card"><div class="row"><div><b>${esc(itemLabel(i))}</b><div class="muted">Khareed rate ${rs(i.cost)}</div></div>
+    <div><button class="ghost" data-act="edititem" data-id="${i.id}">Edit</button> <button class="ghost" data-act="del" data-list="items" data-id="${i.id}">X</button></div></div>
+    <form class="price" data-form="price" data-id="${i.id}">${field('price', 'Sell rate (1 meter)', i.price, num)}<button>Save</button></form></div>`).join('')}`;
 }
 
+const newBuy = () => ({ partyId: '', supplierNo: '', date: '', paid: '', lines: [] });
+let buy = newBuy(); // supplier ka bill jo abhi ban raha hai
+let openBuy = null; // khula hua purana supplier bill
+
+const buyHead = '<th>Than</th><th>Name</th><th>Meter</th><th>Rate</th><th>Total</th>';
+const buyName = l => l.itemId ? itemLabel(find('items', l.itemId)) : `${l.name} (naya)`;
+const buyCells = l => `<td>${l.than || '-'}</td><td>${esc(buyName(l))}<div class="muted">${[detail(l), l.sell !== undefined ? 'sale ' + fmt(l.sell) : ''].filter(Boolean).map(esc).join(' · ')}</div></td><td>${Logic.round(l.qty)}</td><td>${Logic.round(l.price)}</td><td>${fmt(Logic.amount(l))}</td>`;
+
 function purchase() {
-  const history = data.moves.filter(m => m.type === 'in').slice().reverse();
-  const form = data.items.length && data.suppliers.length ? `<form class="card" data-form="purchase">
-      ${itemSelect()}${partySelect('suppliers', 'Supplier')}
-      ${thanFields()}
-      ${field('price', 'Product rate (1 meter)', '', num)}
-      ${field('paid', 'Abhi kitne paise diye', 0, num)}
-      ${field('date', 'Tareekh', today(), 'type="date" required')}
-      <button class="full">Save</button></form>`
-    : empty('Pehle New Product aur New Supplier add karein.');
-  return `<h2>Maal aaya</h2>${form}<h2>History</h2>
-  ${history.map(m => `<div class="card row"><div><b>${esc(itemLabel(find('items', m.itemId)))}</b>
-    <div class="muted">${esc(m.date)} · ${m.opening ? 'Shuru ka stock' : esc(find('suppliers', m.partyId)?.name)}<br>${m.than ? m.than + ' than · ' : ''}${mtr(m.qty)} × ${rs(m.price)} = ${rs(Logic.amount(m))}${m.opening ? '' : ' · Paid ' + rs(m.paid)}</div></div>
-    <button class="ghost" data-act="delmove" data-id="${m.id}">X</button></div>`).join('') || empty('Abhi kuch nahi')}`;
+  const all = Logic.purchases(data);
+  const shown = openBuy && all.find(b => b.id === openBuy);
+  if (shown) return `<button class="ghost" data-act="backbuy">← Wapas</button>
+    <div class="card"><h2>Supplier Bill ${esc(shown.no && '#' + shown.no)}</h2>
+    <div class="row"><b>${esc(find('suppliers', shown.partyId)?.name)}</b><span>${esc(shown.date)}</span></div>
+    <table class="bt"><thead><tr>${buyHead}</tr></thead><tbody>${shown.lines.map(l => `<tr>${buyCells(l)}</tr>`).join('')}</tbody></table>
+    ${row('Bill total', rs(shown.total))}${row('Bill ke saath diye', rs(shown.paid))}${row('Supplier ka kul baqi (abhi)', rs(Logic.balance(data, shown.partyId)))}</div>`;
+  return `<h2>Supplier Bill</h2>
+  <form class="card" data-form="sline">
+    ${itemSelect()}
+    ${thanFields()}
+    ${field('price', 'Khareed rate (1 meter)', '', num)}
+    ${field('sell', 'Sell rate (1 meter)', '', num)}
+    <button class="full">+ Bill mein daalein</button>
+  </form>
+  ${buy.lines.length ? `<div class="card"><table class="bt"><thead><tr>${buyHead}<th></th></tr></thead><tbody>
+    ${buy.lines.map((l, n) => `<tr>${buyCells(l)}<td><button class="ghost" data-act="delbuyline" data-id="${n}">X</button></td></tr>`).join('')}
+  </tbody></table></div>` : ''}
+  <form class="card" data-form="sbill">
+    ${row('Total', rs(Logic.totals(buy.lines).amount))}
+    ${partySelect('suppliers', 'Supplier', buy.partyId)}
+    ${field('supplierNo', 'Supplier ka bill number (zaroori nahi)', buy.supplierNo)}
+    ${field('paid', 'Abhi kitne paise diye (cash)', buy.paid, 'type="number" inputmode="decimal" min="0" step="any" placeholder="0"')}
+    ${field('date', 'Tareekh', buy.date || today(), 'type="date" required')}
+    <button class="full">Supplier bill save karein</button>
+  </form>
+  <h2>Purane supplier bill</h2>
+  ${all.slice().reverse().map(b => `<div class="card row"><div><b>${esc(find('suppliers', b.partyId)?.name)} ${esc(b.no && '#' + b.no)}</b><div class="muted">${esc(b.date)} · ${rs(b.total)} · Paid ${rs(b.paid)}</div></div>
+    <div><button class="ghost" data-act="showbuy" data-id="${b.id}">Dekhein</button> <button class="ghost" data-act="delbuy" data-id="${b.id}">X</button></div></div>`).join('') || empty('Abhi koi bill nahi')}`;
+}
+
+// Supplier bill save: naye product stock mein bante hain, rate update hote hain
+function saveBuy(v) {
+  const made = new Map(); // ek hi naya product do lines mein ho to ek hi bane
+  const billId = uid();
+  const lines = buy.lines.map(l => {
+    const key = (l.name || '').toLowerCase();
+    let item = l.itemId ? find('items', l.itemId) : made.get(key) || data.items.find(i => itemLabel(i).toLowerCase() === key);
+    if (!item) {
+      item = { id: uid(), name: l.name, color: '', size: '', cost: l.price, price: l.sell, perThan: l.perThan || 0 };
+      data.items.push(item);
+      made.set(key, item);
+    }
+    Logic.setRates(data, item, l.price, l.sell);
+    if (l.perThan) item.perThan = l.perThan;
+    const { name, ...rest } = l;
+    return { ...rest, itemId: item.id, id: uid(), type: 'in', partyId: v.partyId, date: v.date, billId, supplierNo: v.supplierNo };
+  });
+  data.moves.push(...Logic.split(lines, 0, +v.paid));
 }
 
 const billNo = b => b.no ? `#${b.no}` : '';
@@ -268,7 +316,7 @@ function balance() {
   const assets = stockValue + pos(cust) + neg(supp), dues = pos(supp) + neg(cust);
   const sales = data.moves.filter(m => m.type === 'out');
   const sold = sum(sales, Logic.net);
-  const soldCost = sum(sales, m => Math.round(m.qty * (find('items', m.itemId)?.cost || 0)));
+  const soldCost = sum(sales, m => Math.round(m.qty * (m.cost ?? find('items', m.itemId)?.cost ?? 0)));
   const cashIn = sum(sales, m => m.paid) + sum(data.payments.filter(p => p.kind === 'customers'), p => p.amount);
   const cashOut = sum(data.moves.filter(m => m.type === 'in' && !m.opening), m => m.paid) + sum(data.payments.filter(p => p.kind === 'suppliers'), p => p.amount);
   const list = (items, word) => items.map(p => row(esc(p.name) + (p.n < 0 ? ` <small class="muted">(${word})</small>` : ''), rs(Math.abs(p.n)))).join('') || '<div class="muted">Koi nahi</div>';
@@ -338,6 +386,29 @@ view.addEventListener('submit', e => {
     const m = { id: uid(), type: 'in', itemId: v.itemId, partyId: v.partyId, date: v.date, ...q, price: +v.price, paid: +v.paid };
     if (m.paid > Logic.amount(m)) return alert('Paid raqam total se zyada hai.');
     data.moves.push(m);
+  } else if (kind === 'sline') {
+    const q = Logic.quantity(v);
+    if (!q || !(q.qty > 0)) return alert(meterError);
+    const line = { itemId: v.itemId === 'new' ? '' : v.itemId, ...q, price: +v.price, sell: +v.sell };
+    if (!line.itemId) line.name = form.querySelector('[data-pick]').value.trim();
+    const n = buy.lines.findIndex(l => l.itemId === line.itemId && (l.name || '').toLowerCase() === (line.name || '').toLowerCase()
+      && l.price === line.price && l.sell === line.sell && (!l.perThan || !line.perThan || l.perThan === line.perThan));
+    if (n < 0) buy.lines.push(line); else buy.lines[n] = Logic.merge(buy.lines[n], line);
+    return render();
+  } else if (kind === 'sbill') {
+    const pending = view.querySelector('[data-form=sline]');
+    if (pending.itemId.value && hasQty(pending)) return alert('Pehle "+ Bill mein daalein" dabayein.');
+    if (!buy.lines.length) return alert('Bill mein pehle product daalein.');
+    if (buy.lines.some(l => l.itemId && !find('items', l.itemId))) return alert('Koi product delete ho chuka hai. Woh line hata dein.');
+    if (+v.paid > Logic.totals(buy.lines).amount) return alert('Paid raqam bill total se zyada hai.');
+    saveBuy(v);
+    buy = newBuy();
+    alert('Supplier bill save ho gaya. Stock aur rate update ho gaye.');
+    scrollTo(0, 0);
+  } else if (kind === 'price') {
+    const item = find('items', form.dataset.id);
+    Logic.setRates(data, item, item.cost, +v.price);
+    alert('Sell rate update ho gaya.');
   } else if (kind === 'line') {
     const q = Logic.quantity(v);
     if (!q || !(q.qty > 0)) return alert(meterError);
@@ -356,7 +427,7 @@ view.addEventListener('submit', e => {
     if (discount < 0 || discount > gross) return alert('Discount total se zyada hai.');
     if (paid > gross - discount) return alert('Paid raqam bill total se zyada hai.');
     const billId = uid(), no = (data.lastBill || 0) + 1;
-    data.moves.push(...Logic.split(draft.lines.map(l => ({ ...l, id: uid(), type: 'out', partyId: v.partyId, date: v.date, billId, billNo: no })), discount, paid));
+    data.moves.push(...Logic.split(draft.lines.map(l => ({ ...l, cost: find('items', l.itemId).cost, id: uid(), type: 'out', partyId: v.partyId, date: v.date, billId, billNo: no })), discount, paid));
     data.lastBill = no;
     draft = newDraft();
     openBill = billId;
@@ -386,7 +457,7 @@ view.addEventListener('submit', e => {
     if (item && Logic.round(Logic.stock(data, id) - (open ? open.qty : 0) + q.qty) < 0)
       return alert('Shuru ka stock itna kam nahi ho sakta, kyunki maal bik chuka hai.');
     const fields = { name: v.name, color: v.color, size: v.size, cost, price: +v.price, perThan: +v.perThan || 0 };
-    if (item) Object.assign(item, fields); else data.items.push({ id, ...fields });
+    if (item) { Logic.setRates(data, item, fields.cost, fields.price); Object.assign(item, fields); } else data.items.push({ id, ...fields });
     const entry = { ...q, price: cost, paid: Math.round(q.qty * cost) };
     if (open && q.qty > 0) Object.assign(open, entry);
     else if (open) data.moves = data.moves.filter(m => m !== open);
@@ -442,6 +513,20 @@ view.addEventListener('click', e => {
     if (confirm('Bank delete karein?')) { data.banks = data.banks.filter(b => b.id !== id); commit(); }
   }
   if (act === 'delbook' && confirm('Cheque book hatayein?')) { find('banks', id).books.splice(+button.dataset.n, 1); commit(); }
+  if (act === 'newprod') {
+    const box = button.closest('.pick'), f = box.closest('form');
+    box.querySelector('[type=hidden]').value = 'new';
+    box.querySelector('.hits').innerHTML = '<div class="muted">Naya product. Bill save hote hi stock mein aa jayega.</div>';
+    f.price.value = f.sell.value = f.perThan.value = '';
+  }
+  if (act === 'delbuyline') { buy.lines.splice(+id, 1); render(); }
+  if (act === 'showbuy') { openBuy = id; render(); scrollTo(0, 0); }
+  if (act === 'backbuy') { openBuy = null; render(); }
+  if (act === 'delbuy') {
+    const b = Logic.purchases(data).find(b => b.id === id);
+    if (!Logic.canRemovePurchase(data, b.lines)) return alert('Is bill ka maal bik chuka hai, pehle sale bill hatayein.');
+    if (confirm('Supplier bill delete karein? Maal stock se nikal jayega.')) { data.moves = data.moves.filter(m => !b.lines.includes(m)); commit(); }
+  }
   if (act === 'delline') { draft.lines.splice(+id, 1); render(); }
   if (act === 'showbill') { remember('bill'); page = 'bill'; openBill = id; render(); scrollTo(0, 0); }
   if (act === 'back') { openBill = null; render(); }
@@ -469,9 +554,11 @@ function onInput(e) {
   if (e.target.dataset.pick) { // naya likhne par purana chunao khatam
     e.target.closest('.pick').querySelector('[type=hidden]').value = '';
     if (form.dataset.form === 'bill') draft.partyId = '';
+    if (form.dataset.form === 'sbill') buy.partyId = '';
     return showHits(e.target);
   }
   if (form?.dataset.form === 'bill') draft[e.target.name] = e.target.value;
+  if (form?.dataset.form === 'sbill') buy[e.target.name] = e.target.value;
   if (form?.dataset.form === 'payment' && e.target.name === 'kind') { // customer/supplier badla to naam dobara chunein
     const input = form.querySelector('[data-pick]');
     input.dataset.pick = e.target.value; input.value = ''; form.partyId.value = '';
@@ -488,7 +575,7 @@ view.addEventListener('change', async e => {
   try {
     const d = JSON.parse(await e.target.files[0].text());
     if (!Logic.validBackup(d)) throw new Error();
-    if (confirm('Maujooda data is backup se badal jayega. Theek hai?')) { data = Object.assign(Storage.empty(), d); draft = newDraft(); await commit(); }
+    if (confirm('Maujooda data is backup se badal jayega. Theek hai?')) { data = Object.assign(Storage.empty(), d); draft = newDraft(); buy = newBuy(); await commit(); }
   } catch { alert('Yeh Khan Tex ki backup file nahi.'); }
 });
 

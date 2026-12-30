@@ -4,7 +4,7 @@ Clothing brand ka stock system (mobile aur computer dono par).
 
 - New Product: name, than, meter, product rate, sell rate (product price, sell price aur munafa khud nikalta hai); than/meter shuru ka stock ban jata hai
 - Hisaab meter mein, saath than ki ginti
-- Maal aaya, aur bill (print / PDF / WhatsApp): left se Than, Name, Meter, Rate, Total (meter x rate); stock khud calculate hota hai
+- Supplier bill (naya product khud stock mein, rate update), aur customer bill (print / PDF / WhatsApp): left se Than, Name, Meter, Rate, Total (meter x rate); stock khud calculate hota hai
 - Standard / non-standard than, bill par discount
 - Stock List, Balance Sheet
 - Day Book (din ke hisaab se), banks aur cheque books

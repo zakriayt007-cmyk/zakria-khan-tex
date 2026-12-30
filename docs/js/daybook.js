@@ -21,7 +21,7 @@ function daybook() {
   const kind = payFor && find('suppliers', payFor) ? 'suppliers' : 'customers';
   const pays = data.payments.filter(p => p.date === date);
   const bills = Logic.bills(data).filter(b => b.date === date);
-  const buys = data.moves.filter(m => m.type === 'in' && !m.opening && m.date === date && m.paid > 0);
+  const buys = Logic.purchases(data).filter(b => b.date === date);
   const del = p => `<button class="ghost" data-act="delpay" data-id="${p.id}">X</button>`;
   const line = (title, detail, amount, extra = '') => `<div class="card row"><div><b>${esc(title)}</b><div class="muted">${detail}</div></div><div><b>${amount}</b> ${extra}</div></div>`;
   const section = (title, total, rows) => `<h2 class="row"><span>${title}</span><span>${rs(total)}</span></h2>${rows.join('') || empty('Is din koi entry nahi')}`;
@@ -74,11 +74,12 @@ function daybook() {
   </form>
 
   ${section('1. Aaj ke bill', sum(bills, b => b.total), bills.map(b => line(name('customers', b.partyId), `Bill ${billNo(b)} · paid ${rs(b.paid)}`, rs(b.total), `<button class="ghost" data-act="showbill" data-id="${b.id}">Dekhein</button>`)))}
+  ${section('Supplier ke bill', sum(buys, b => b.total), buys.map(b => line(name('suppliers', b.partyId), `${b.no ? 'Bill #' + esc(b.no) + ' · ' : ''}paid ${rs(b.paid)}`, rs(b.total))))}
   ${section('2. Customers ne diye', got, [
     ...bills.filter(b => b.paid > 0).map(b => line(name('customers', b.partyId), `Bill ${billNo(b)} ke saath · Cash`, rs(b.paid))),
     ...fromCustomers.map(p => line(name('customers', p.partyId), withNote(p), rs(p.amount), del(p)))])}
   ${section('3. Suppliers ko diye', gave, [
-    ...buys.map(m => line(name('suppliers', m.partyId), 'Maal aaya ke saath · Cash', rs(m.paid))),
+    ...buys.filter(b => b.paid > 0).map(b => line(name('suppliers', b.partyId), 'Supplier bill ke saath · Cash', rs(b.paid))),
     ...toSuppliers.map(p => line(name('suppliers', p.partyId), withNote(p), rs(p.amount), del(p)))])}
   ${section('4. Customers se cheque', sum(gotCheques, p => p.amount), gotCheques.map(p => line(name('customers', p.partyId), how(p), rs(p.amount))))}
   ${section('5. Suppliers ko cheque', sum(gaveCheques, p => p.amount), gaveCheques.map(p => line(name('suppliers', p.partyId), how(p), rs(p.amount))))}

@@ -49,6 +49,8 @@ button.hit{display:block;width:100%;text-align:left;background:#f4f2ec;color:#1d
 h2.row{align-items:baseline}
 .entry{border-top:1px solid #eee;padding:6px 0;font-size:14px}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.price{display:flex;gap:8px;align-items:end;margin-top:6px}
+.price label{flex:1;margin:0}
 @media print{
   header,nav,.noprint{display:none!important}
   body{background:#fff;padding:0}

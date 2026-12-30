@@ -61,6 +61,27 @@ const Logic = {
     }
     return [...map.values()];
   },
+  // Supplier ke bill (purani "Maal Aaya" entry = 1 line ka bill). Shuru ka stock shamil nahi.
+  purchases(data) {
+    const map = new Map();
+    for (const m of data.moves.filter(m => m.type === 'in' && !m.opening)) {
+      const id = m.billId || m.id;
+      if (!map.has(id)) map.set(id, { id, no: m.supplierNo || '', date: m.date, partyId: m.partyId, lines: [], total: 0, paid: 0 });
+      const b = map.get(id);
+      b.lines.push(m); b.total += Logic.net(m); b.paid += m.paid;
+    }
+    return [...map.values()];
+  },
+  // Naya rate lagao; purani sale ki lagat waisi hi rahe
+  setRates(data, item, cost, price) {
+    for (const m of data.moves) if (m.type === 'out' && m.itemId === item.id && m.cost === undefined) m.cost = item.cost;
+    item.cost = cost;
+    item.price = price;
+  },
+  // Poora supplier bill hatane se kisi product ka stock minus to nahi hoga?
+  canRemovePurchase(data, lines) {
+    return lines.every(l => Logic.round(Logic.stock(data, l.itemId) - lines.filter(x => x.itemId === l.itemId).reduce((n, x) => n + x.qty, 0)) >= 0);
+  },
   // Bill ka discount aur paid raqam lines mein baant deta hai
   split(lines, discount, paid) {
     for (const l of lines) { l.disc = Math.min(discount, Logic.amount(l)); discount -= l.disc; }
