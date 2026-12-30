@@ -40,6 +40,10 @@ button.tile{min-height:72px;font-size:17px;font-weight:700;border-radius:12px}
 .stock td,.stock th{text-align:right}
 .stock td:first-child,.stock th:first-child{text-align:left}
 .stock th:nth-child(2),.stock td:nth-child(2){text-align:right}
+fieldset{border:1px solid #cfccc3;border-radius:8px;margin:0 0 8px;padding:6px 10px 2px}
+legend{font-size:13px;font-weight:700;color:#14342b}
+.hits{margin:-4px 0 8px}
+button.hit{display:block;width:100%;text-align:left;background:#f4f2ec;color:#1d1d1b;margin-bottom:4px}
 @media print{
   header,nav,.noprint{display:none!important}
   body{background:#fff;padding:0}

@@ -10,29 +10,40 @@ const Logic = {
     if (!parts.length || !parts.every(p => /^(\d+(\.\d*)?|\.\d+)$/.test(p) && +p > 0)) return null;
     return { meter: Logic.round(parts.reduce((n, p) => n + +p, 0)), parts: parts.length };
   },
-  // Form se than aur meter. mode 'std': har than barabar; 'ns': meter khud likhein
-  quantity({ mode, perThan, than, meters }) {
-    const t = +than || 0;
-    if (!Number.isInteger(t) || t < 0) return null;
-    if (mode === 'std') {
-      const per = +perThan || 0;
-      return per > 0 ? { than: t, qty: Logic.round(t * per), perThan: per, pieces: '' } : null;
-    }
-    if (!String(meters || '').trim()) return t ? null : { than: 0, qty: 0, perThan: 0, pieces: '' };
-    const p = Logic.parseMeters(meters);
-    if (!p || (t && p.parts > 1 && t !== p.parts)) return null;
-    return { than: t || (p.parts > 1 ? p.parts : 0), qty: p.meter, perThan: 0, pieces: p.parts > 1 ? String(meters).split(/[+,\s]+/).filter(Boolean).join('+') : '' };
+  // Form se than aur meter: standard than + non-standard than + khula meter, teeno ek saath
+  quantity({ perThan, std, pieces, loose }) {
+    const count = +std || 0, per = +perThan || 0, extra = +loose || 0;
+    if (!Number.isInteger(count) || count < 0 || extra < 0 || (count && !(per > 0))) return null;
+    const list = String(pieces || '').split(/[+,\s]+/).filter(Boolean);
+    const ns = list.length ? Logic.parseMeters(pieces) : { meter: 0, parts: 0 };
+    if (!ns) return null;
+    return { than: count + ns.parts, qty: Logic.round(count * per + ns.meter + extra), std: count,
+      perThan: count ? per : 0, pieces: list.join('+'), loose: extra };
+  },
+  // Ek hi kapre ki do entries ko ek line bana dein
+  merge(a, b) {
+    const x = Logic.parts(a), y = Logic.parts(b);
+    return { ...a, than: a.than + b.than, qty: Logic.round(a.qty + b.qty), std: x.std + y.std, perThan: a.perThan || b.perThan,
+      pieces: [x.pieces, y.pieces].filter(Boolean).join('+'), loose: Logic.round(x.loose + y.loose) };
+  },
+  // Entry ke hisse (purani entries mein std/loose alag nahi likhe hote the)
+  parts(m) {
+    const std = m.std ?? (m.perThan && !m.pieces ? m.than || 0 : 0);
+    return { std, pieces: m.pieces || '', loose: m.loose ?? (m.than ? 0 : m.qty) };
   },
   // Stock: poore than aur khula meter
   thanStock(data, item) {
+    const moves = data.moves.filter(m => m.itemId === item.id);
     const meter = Logic.stock(data, item.id);
-    const recorded = Math.max(0, Logic.stock(data, item.id, 'than'));
-    let than = meter > 0 ? recorded : 0, loose = 0;
-    if (item.perThan > 0) {
-      than = Math.max(0, Math.min(recorded, Math.floor(meter / item.perThan + 1e-9)));
-      if (than < recorded) loose = Logic.round(meter - than * item.perThan);
+    if (!(meter > 0)) return { meter, than: 0, loose: 0 };
+    let than = Math.max(0, Logic.stock(data, item.id, 'than'));
+    let loose = Logic.round(moves.reduce((n, m) => n + (m.type === 'in' ? 1 : -1) * Logic.parts(m).loose, 0));
+    if (loose < 0 && item.perThan > 0) { // khula meter than kaat kar becha gaya
+      const cut = Math.min(than, Math.ceil(-loose / item.perThan - 1e-9));
+      than -= cut;
+      loose = Logic.round(loose + cut * item.perThan);
     }
-    return { meter, than, loose };
+    return { meter, than, loose: Math.max(0, Math.min(loose, meter)) };
   },
   stock(data, itemId, key = 'qty') {
     return Logic.round(data.moves.filter(m => m.itemId === itemId)
