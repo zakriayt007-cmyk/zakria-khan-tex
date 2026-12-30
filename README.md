@@ -1,4 +1,4 @@
-# Khan Tex
+# Zakria Khan Tex
 
 Clothing brand ka stock system (mobile aur computer dono par).
 
