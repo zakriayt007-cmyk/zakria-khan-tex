@@ -19,20 +19,20 @@ const Photos = (() => {
 })();
 
 // Photo chhoti karein taake website tez khule
-async function shrink(file) {
-  const url = URL.createObjectURL(file);
+async function shrink(file, max = 900) {
+  const url = typeof file === 'string' ? file : URL.createObjectURL(file);
   try {
     const img = new Image();
     img.src = url;
     await img.decode();
-    const scale = Math.min(1, 900 / Math.max(img.width, img.height));
+    const scale = Math.min(1, max / Math.max(img.width, img.height));
     const c = document.createElement('canvas');
     c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
     const ctx = c.getContext('2d');
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
     ctx.drawImage(img, 0, 0, c.width, c.height);
     return c.toDataURL('image/jpeg', 0.75);
-  } finally { URL.revokeObjectURL(url); }
+  } finally { if (typeof file !== 'string') URL.revokeObjectURL(url); }
 }
 
 function online() {
@@ -43,7 +43,8 @@ function online() {
   <form class="card" data-form="shop">
     ${field('whatsapp', 'Order wala WhatsApp number', s.whatsapp, 'type="tel" placeholder="03XX XXXXXXX" required')}
     ${field('address', 'Dukaan ka pata', s.address)}
-    ${field('note', 'Delivery / payment ki baat', s.note, 'placeholder="Misal: Delivery charges alag"')}
+    ${field('delivery', 'Delivery fee (Rs). Free ho to khali chhorein', s.delivery || '', 'type="number" inputmode="numeric" min="0" step="1"')}
+    ${field('note', 'Delivery / payment ki baat', s.note, 'placeholder="Misal: 3-4 din mein delivery"')}
     <button class="full">Tafseel save karein</button>
   </form>
   <h2>Kapray online dikhayein</h2>
@@ -51,7 +52,14 @@ function online() {
     <div class="row"><b>${esc(itemLabel(i))}</b><span>${rs(i.price)}/m</span></div>
     <label class="check"><input type="checkbox" name="show" ${i.online ? 'checked' : ''}> Website par dikhayein</label>
     <img class="thumb" data-photo="${i.id}" alt="" hidden>
-    <label>Photo<input type="file" name="photo" accept="image/*"></label>
+    <label>Main photo<input type="file" name="photo" accept="image/*"></label>
+    <fieldset><legend>Colours (${(i.colors || []).length})</legend>
+    ${(i.colors || []).map(c => `<div class="colour"><img class="thumb" data-photo="c:${c.id}" alt="" hidden>
+      <div>${field('cname_' + c.id, 'Colour ka naam', c.name)}
+      <label class="check"><input type="checkbox" name="cout_${c.id}" ${c.soldOut ? 'checked' : ''}> Khatam</label>
+      <button type="button" class="ghost" data-act="delcolour" data-id="${i.id}" data-colour="${c.id}">Colour hatayein</button></div></div>`).join('')}
+    <label>Naye colour ki photos (ek saath kai chun sakte hain)<input type="file" name="colours" accept="image/*" multiple></label>
+    </fieldset>
     ${field('category', 'Category (Lawn, Cotton, Wash & Wear...)', i.category)}
     ${field('description', 'Tafseel', i.description)}
     <button class="full">Save</button></form>`).join('') || empty('Pehle New Product add karein.')}
@@ -71,26 +79,50 @@ function showPhotos() {
 
 async function saveWeb(form) {
   const item = find('items', form.dataset.id), f = form.elements;
+  const colours = (item.colors || []).map(c => ({ ...c, name: f['cname_' + c.id].value.trim() || c.name, soldOut: f['cout_' + c.id].checked }));
+  let failed = 0;
   try {
     if (f.photo.files[0]) await Photos.set(item.id, await shrink(f.photo.files[0]));
-  } catch { return alert('Yeh photo save nahi hui. Doosri photo (JPG) try karein.'); }
-  Object.assign(item, { online: f.show.checked, category: f.category.value.trim(), description: f.description.value.trim() });
+  } catch { failed++; }
+  for (const file of f.colours.files) {
+    const id = uid();
+    try {
+      await Photos.set('c:' + id, await shrink(file, 700));
+      colours.push({ id, name: 'Colour ' + (colours.length + 1), soldOut: false });
+    } catch { failed++; }
+  }
+  Object.assign(item, { online: f.show.checked, category: f.category.value.trim(), description: f.description.value.trim(), colors: colours });
   await commit();
-  alert('Save ho gaya.');
+  alert(failed ? `${failed} photo save nahi hui. Doosri photo (JPG) try karein.` : 'Save ho gaya.');
+}
+
+async function deleteColour(itemId, colourId) {
+  if (!confirm('Yeh colour hatayein?')) return;
+  const item = find('items', itemId);
+  item.colors = item.colors.filter(c => c.id !== colourId);
+  await Photos.set('c:' + colourId, '').catch(() => {});
+  commit();
 }
 
 // Sirf customer ko dikhane wali cheezein: khareed rate, customers, hisaab kabhi nahi
 async function buildCatalog() {
+  const small = async (key, max) => {
+    const src = await Photos.get(key).catch(() => '');
+    return src ? shrink(src, max).catch(() => src) : ''; // file chhoti rahe taake website tez khule
+  };
   const products = [];
   for (const i of data.items.filter(i => i.online).reverse()) {
+    const colors = [];
+    for (const c of i.colors || []) colors.push({ id: c.id, name: c.name, available: !c.soldOut, photo: await small('c:' + c.id, 700) });
     products.push({
       id: i.id, name: i.name, color: [i.color, i.size].filter(Boolean).join(' · '), category: i.category || '',
       description: i.description || '', price: i.price, perThan: i.perThan || 0,
-      available: Logic.stock(data, i.id) > 0, photo: await Photos.get(i.id).catch(() => '') || ''
+      available: Logic.stock(data, i.id) > 0, colors,
+      photo: await small(i.id, 700) || colors.find(c => c.photo)?.photo || ''
     });
   }
   const s = data.shop || {};
-  return { shop: { name: 'Zakria Khan Tex', whatsapp: s.whatsapp || '', address: s.address || '', note: s.note || '' }, products };
+  return { shop: { name: 'Zakria Khan Tex', whatsapp: s.whatsapp || '', address: s.address || '', note: s.note || '', delivery: Number(s.delivery) || 0 }, products };
 }
 
 async function downloadCatalog() {
@@ -98,7 +130,9 @@ async function downloadCatalog() {
   const catalog = await buildCatalog();
   if (!catalog.products.length) return alert('Kisi kapre par "Website par dikhayein" lagayein aur Save karein.');
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(catalog)], { type: 'application/json' }));
+  const blob = new Blob([JSON.stringify(catalog)], { type: 'application/json' });
+  if (blob.size > 20e6 && !confirm('File bohat bari hai, GitHub par upload nahi hogi (25 MB hadd). Kuch photos kam karein. Phir bhi banayein?')) return;
+  a.href = URL.createObjectURL(blob);
   a.download = 'catalog.json';
   a.click();
 }

@@ -1,4 +1,4 @@
-const VERSION = 'v9'; // header mein dikhta hai, taake pata chale naya version chal raha hai
+const VERSION = 'v10'; // header mein dikhta hai, taake pata chale naya version chal raha hai
 let data = Storage.empty();
 let page = 'home';
 let editing = null; // jis record ko badal rahe hain
@@ -399,7 +399,7 @@ view.addEventListener('submit', e => {
     if (m.paid > Logic.amount(m)) return alert('Paid raqam total se zyada hai.');
     data.moves.push(m);
   } else if (kind === 'shop') {
-    data.shop = { whatsapp: v.whatsapp, address: v.address, note: v.note };
+    data.shop = { whatsapp: v.whatsapp, address: v.address, note: v.note, delivery: Number(v.delivery) || 0 };
     alert('Tafseel save ho gayi.');
   } else if (kind === 'sline') {
     const q = Logic.quantity(v);
@@ -550,6 +550,7 @@ view.addEventListener('click', e => {
   }
   if (act === 'print') window.print();
   if (act === 'catalog') downloadCatalog();
+  if (act === 'delcolour') deleteColour(id, button.dataset.colour);
   if (act === 'whatsapp') {
     const b = Logic.bills(data).find(b => b.id === openBill);
     let phone = (find('customers', b.partyId)?.phone || '').replace(/\D/g, '');
