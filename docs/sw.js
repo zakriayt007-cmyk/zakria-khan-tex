@@ -1,6 +1,6 @@
 // Internet ke baghair bhi app khule. Pehle net se (hamesha naya version), warna cache se.
-const CACHE = 'khantex-v3';
-const FILES = ['./', 'index.html', 'css/style.css', 'js/storage.js', 'js/logic.js', 'js/daybook.js', 'js/app.js', 'manifest.webmanifest', 'icon.svg'];
+const CACHE = 'khantex-v4';
+const FILES = ['./', 'index.html', 'css/style.css', 'js/storage.js', 'js/logic.js', 'js/daybook.js', 'js/online.js', 'js/app.js', 'manifest.webmanifest', 'icon.svg'];
 self.addEventListener('install', e => {
   self.skipWaiting();
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))));

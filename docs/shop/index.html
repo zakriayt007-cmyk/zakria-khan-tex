@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Zakria Khan Tex - Online Store</title>
+<meta name="description" content="Zakria Khan Tex ka kapra online dekhein aur WhatsApp par order karein.">
+<meta name="theme-color" content="#14342b">
+<link rel="icon" href="../icon.svg">
+<link rel="stylesheet" href="shop.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="./">Zakria Khan Tex</a>
+  <button id="cartBtn">Cart <span id="count">0</span></button>
+</header>
+<section class="hero">
+  <p>Guaranteed Colour</p>
+  <h1>Behtareen kapra, seedha dukaan se</h1>
+  <a href="#collection" class="cta">Collection dekhein</a>
+</section>
+<main id="collection">
+  <input id="search" type="search" placeholder="Kapra ya rang search karein">
+  <div id="chips"></div>
+  <div class="bar"><span id="found"></span><select id="sort"><option value="">Naya pehle</option><option value="low">Sasta pehle</option><option value="high">Mehnga pehle</option></select></div>
+  <div id="grid"></div>
+</main>
+<footer id="footer"></footer>
+<a id="wa" target="_blank" rel="noopener" hidden>WhatsApp</a>
+<dialog id="sheet"></dialog>
+<script src="shop.js"></script>
+</body>
+</html>

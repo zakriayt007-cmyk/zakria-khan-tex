@@ -11,6 +11,10 @@ Clothing brand ka stock system (mobile aur computer dono par).
 - Customers, suppliers aur baqi (udhaar)
 - Backup download aur restore
 
+## Online dukaan
+Customer link: `.../zakria-khan-tex/shop/`. App mein **Online Shop** se photo aur tafseel save karein,
+`catalog.json` banayein aur `docs/shop/` mein upload karein. Order WhatsApp par aata hai.
+
 ## Phone par chalana
 GitHub mein: Settings > Pages > Deploy from a branch > `main` / `docs` > Save.
 Phir diya gaya link phone par kholein aur "Add to Home screen" karein.
@@ -22,4 +26,4 @@ Baad mein apne computer/server par rakhne ke liye `docs/js/storage.js` badalni h
 
 ## Baad mein
 - Apne computer par data store karne wala server
-- Online dukaan (customers ke order)
+- Online payment

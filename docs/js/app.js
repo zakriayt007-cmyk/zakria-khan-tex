@@ -1,4 +1,4 @@
-const VERSION = 'v8'; // header mein dikhta hai, taake pata chale naya version chal raha hai
+const VERSION = 'v9'; // header mein dikhta hai, taake pata chale naya version chal raha hai
 let data = Storage.empty();
 let page = 'home';
 let editing = null; // jis record ko badal rahe hain
@@ -114,7 +114,7 @@ function home() {
   return `<div class="grid">
     ${btn('bill', 'New Bill')}${btn('product', 'New Product')}${btn('stock', 'Stock List')}${btn('daybook', 'Day Book')}
     ${btn('newcustomer', 'New Customer')}${btn('newsupplier', 'New Supplier')}${btn('purchase', 'Supplier Bill')}${btn('customers', 'Customer List')}${btn('suppliers', 'Supplier List')}
-    ${btn('balance', 'Balance Sheet')}${btn('banks', 'Banks / Cheque Book')}</div>
+    ${btn('balance', 'Balance Sheet')}${btn('banks', 'Banks / Cheque Book')}${btn('online', 'Online Shop')}</div>
     <div class="card" style="margin-top:12px">
       ${row('Total stock', `${sum(stock, s => s.than)} than · ${mtr(sum(stock, s => s.meter))}`)}
       ${row('Customers se lena', rs(bal('customers')))}${row('Suppliers ko dena', rs(bal('suppliers')))}</div>
@@ -341,6 +341,7 @@ function balance() {
 }
 
 const pages = {
+  online,
   home, product, stock, purchase, bill, daybook, banks, balance,
   customers: () => partyList('customers', 'Customer'),
   suppliers: () => partyList('suppliers', 'Supplier'),
@@ -370,6 +371,7 @@ function updateForm(form) {
 function render() {
   view.innerHTML = (page === 'home' || openBill ? '' : '<button class="ghost noprint" data-act="go" data-id="home">← Home</button>') + pages[page]();
   view.querySelectorAll('form').forEach(updateForm);
+  showPhotos();
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === page));
 }
 
@@ -383,8 +385,9 @@ view.addEventListener('submit', e => {
   e.preventDefault();
   const form = e.target;
   const v = Object.fromEntries(new FormData(form));
-  for (const k in v) v[k] = v[k].trim();
+  for (const k in v) if (typeof v[k] === 'string') v[k] = v[k].trim(); // file khane string nahi hote
   const kind = form.dataset.form;
+  if (kind === 'web') return saveWeb(form);
   // Day Book apne khane khud check karta hai
   if ('itemId' in v && !v.itemId) return alert('Product ka naam likh kar list mein se chunein.');
   if (kind !== 'payment' && 'partyId' in v && !v.partyId) return alert('Naam likh kar list mein se chunein.');
@@ -395,6 +398,9 @@ view.addEventListener('submit', e => {
     const m = { id: uid(), type: 'in', itemId: v.itemId, partyId: v.partyId, date: v.date, ...q, price: +v.price, paid: +v.paid };
     if (m.paid > Logic.amount(m)) return alert('Paid raqam total se zyada hai.');
     data.moves.push(m);
+  } else if (kind === 'shop') {
+    data.shop = { whatsapp: v.whatsapp, address: v.address, note: v.note };
+    alert('Tafseel save ho gayi.');
   } else if (kind === 'sline') {
     const q = Logic.quantity(v);
     if (!q || !(q.qty > 0)) return alert(meterError);
@@ -543,6 +549,7 @@ view.addEventListener('click', e => {
     data.moves = data.moves.filter(m => m.type !== 'out' || (m.billId || m.id) !== id); commit();
   }
   if (act === 'print') window.print();
+  if (act === 'catalog') downloadCatalog();
   if (act === 'whatsapp') {
     const b = Logic.bills(data).find(b => b.id === openBill);
     let phone = (find('customers', b.partyId)?.phone || '').replace(/\D/g, '');
