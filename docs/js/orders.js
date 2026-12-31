@@ -114,6 +114,38 @@ async function ordersApi(query, method = 'GET', body, again = true) {
   return method === 'GET' ? r.json() : null;
 }
 
+// Online order se dukaan ka bill (stock kam hota hai, Day Book mein aata hai)
+const orderKey = o => `${o.id}@${o.created_at}`;
+const orderBill = o => Logic.bills(data).find(b => b.lines.some(l => l.orderKey === orderKey(o)));
+
+// '' = bill ban gaya ya pehle se hai; warna ghalti
+function makeBill(o, isPaid) {
+  if (orderBill(o)) return '';
+  const lines = [];
+  const used = {};
+  for (const i of Array.isArray(o.items) ? o.items : []) {
+    const item = find('items', i.id), meters = Number(i.meters), price = Number(i.price);
+    if (!item) return `"${i.name}" stock list mein nahi mila.`;
+    if (!(meters > 0 && meters < 100000 && price > 0)) return 'Order ki miqdar ya rate ghalat hai.';
+    used[item.id] = (used[item.id] || 0) + meters;
+    if (Logic.round(used[item.id]) > Logic.stock(data, item.id)) return `${item.name} ka stock kam hai (${Logic.stock(data, item.id)} m bacha hai).`;
+    lines.push({ itemId: item.id, qty: meters, price, cost: item.cost, than: 0, std: 0, perThan: 0, pieces: '', loose: meters,
+      note: [i.colour, `${Number(i.suits)} suit`].filter(Boolean).join(' · ') });
+  }
+  if (!lines.length) return 'Order khali hai.';
+  let customer = data.customers.find(c => c.phone && intlPhone(c.phone) === intlPhone(o.phone));
+  if (!customer) {
+    customer = { id: uid(), name: String(o.name), phone: String(o.phone), city: String(o.city || '') };
+    data.customers.push(customer);
+  }
+  const billId = uid(), no = (data.lastBill || 0) + 1, date = today();
+  lines[0].fee = Math.max(0, Number(o.delivery) || 0);
+  for (const l of lines) Object.assign(l, { id: uid(), type: 'out', partyId: customer.id, date, billId, billNo: no, orderKey: orderKey(o), disc: 0, paid: isPaid ? Logic.net(l) : 0 });
+  data.moves.push(...lines);
+  data.lastBill = no;
+  return '';
+}
+
 async function loadOrders() {
   try { orderList = await ordersApi('?select=*&order=created_at.desc&limit=200'); orderError = ''; }
   catch { orderError = 'Orders load nahi huay. Internet aur setup check karein.'; orderList = orderList || []; }
@@ -160,8 +192,9 @@ function orders() {
       ${Number(o.delivery) ? row('Delivery', rs(Number(o.delivery))) : ''}${row('Total', rs(Number(o.total) || 0))}
       ${o.status === 'new'
         ? `<a href="${esc(waLink(o))}" target="_blank" rel="noopener">WhatsApp</a>
-      <button class="ghost" data-act="orderdone" data-id="${esc(o.id)}">Mukammal</button>`
-        : `<span class="muted">✔ Mukammal. Message:</span>
+      <br><button data-act="orderpaid" data-id="${esc(o.id)}">Mukammal · paisay mil gaye</button>
+      <button class="ghost" data-act="orderudhaar" data-id="${esc(o.id)}">Mukammal · udhaar</button>`
+        : `${orderBill(o) ? `<button class="ghost" data-act="showbill" data-id="${esc(orderBill(o).id)}">Bill dekhein</button><br>` : ''}<span class="muted">✔ Mukammal. Message:</span>
       <a href="${esc(waLink(o, doneText(o)))}" target="_blank" rel="noopener">WhatsApp</a> · <a href="${esc(smsLink(o))}">SMS</a>`}
       <button class="ghost" data-act="orderdel" data-id="${esc(o.id)}">X</button></div>`;
     }).join('') || empty('Abhi koi order nahi')}
@@ -174,8 +207,18 @@ async function orderAction(act, id) {
   if (act === 'ordersreset') { data.shop = { ...data.shop, ordersUrl: '', ordersKey: '' }; return commit(); }
   if (act === 'orderdel' && !confirm('Order delete karein?')) return;
   const order = (orderList || []).find(o => String(o.id) === id);
-  // tap ke foran baad kholna zaroori hai, warna iPhone rok deta hai
-  if (act === 'orderdone' && order) window.open(waLink(order, doneText(order)), '_blank');
+  const done = act === 'orderpaid' || act === 'orderudhaar';
+  if (done) {
+    if (!order) return;
+    // purane order (suit se pehle) mein kapre ki pehchan nahi hoti
+    if (order.items?.every(i => i.id)) {
+      const problem = makeBill(order, act === 'orderpaid');
+      if (problem) return alert(problem);
+      commit();
+    } else alert('Yeh purana order hai, is ka bill "New Bill" se khud banayein.');
+    // tap ke foran baad kholna zaroori hai, warna iPhone rok deta hai
+    window.open(waLink(order, doneText(order)), '_blank');
+  }
   try { await ordersApi('?id=eq.' + Number(id), act === 'orderdel' ? 'DELETE' : 'PATCH', act === 'orderdel' ? undefined : { status: 'done' }); }
   catch { alert('Nahi ho saka. Internet check karein.'); }
   loadOrders();

@@ -1,4 +1,4 @@
-const VERSION = 'v12'; // header mein dikhta hai, taake pata chale naya version chal raha hai
+const VERSION = 'v13'; // header mein dikhta hai, taake pata chale naya version chal raha hai
 let data = Storage.empty();
 let page = 'home';
 let editing = null; // jis record ko badal rahe hain
@@ -101,6 +101,7 @@ function thanFields({ perThan = 0, std = '', pieces = '', loose = '' } = {}) {
 const hasQty = f => !!(f.std.value || f.pieces.value || f.loose.value);
 // Entry ki tafseel: 3 × 24 + 22+25.5 + khula 4
 function detail(l) {
+  if (l.note) return l.note; // online order: colour aur suit
   const p = Logic.parts(l);
   const bits = [p.std && l.perThan ? `${p.std} × ${l.perThan}` : '', p.pieces, l.loose ? `khula ${l.loose}` : ''].filter(Boolean);
   return bits.join(' + ');
@@ -229,13 +230,14 @@ function discountOf(d) {
 
 function billScreen(b) {
   const c = find('customers', b.partyId) || {};
-  const gross = Logic.totals(b.lines).amount;
+  const fee = sum(b.lines, l => l.fee || 0), gross = Logic.totals(b.lines).amount + fee;
   return `<button class="ghost noprint" data-act="back">← Wapas</button>
   <div class="card bill">
     <div class="bill-top"><div class="brand">Zakria Khan Tex</div><div class="bill-no">Bill ${billNo(b)}</div></div>
     <div class="bill-body">
       <div class="row bill-meta"><div><b>${esc(c.name)}</b><div class="muted">${[c.city, c.phone].filter(Boolean).map(esc).join(' · ')}</div></div><span>${esc(b.date)}</span></div>
       <table class="bt"><thead><tr>${billHead}</tr></thead><tbody>${b.lines.map(l => `<tr>${lineCells(l)}</tr>`).join('')}</tbody>${lineTotal(b.lines)}</table>
+      ${fee ? row('Delivery fee', rs(fee)) : ''}
       ${gross !== b.total ? row('Discount', '- ' + rs(gross - b.total)) : ''}
       ${row('Bill total', rs(b.total))}
       ${row('Paid', rs(b.paid))}
@@ -249,12 +251,14 @@ function billScreen(b) {
 
 function billText(b) {
   const c = find('customers', b.partyId) || {};
-  const t = Logic.totals(b.lines);
+  const t = Logic.totals(b.lines), fee = sum(b.lines, l => l.fee || 0);
   return [`*Zakria Khan Tex* - Bill ${billNo(b)}`, `${b.date} - ${[c.name, c.city].filter(Boolean).join(', ')}`, '',
     'Than | Name | Meter x Rate = Total',
     ...b.lines.map(l => `${l.than || '-'} | ${itemLabel(find('items', l.itemId))}${detail(l) ? ` (${detail(l)})` : ''} | ${Logic.round(l.qty)} x ${Logic.round(l.price)} = ${fmt(Logic.amount(l))}`),
     '', `Total: ${t.than ? t.than + ' than, ' : ''}${t.meter} m = ${rs(t.amount)}`,
-    ...(t.amount !== b.total ? [`Discount: ${rs(t.amount - b.total)}`, `Bill total: ${rs(b.total)}`] : []),
+    ...(fee ? [`Delivery fee: ${rs(fee)}`] : []),
+    ...(t.amount + fee !== b.total ? [`Discount: ${rs(t.amount + fee - b.total)}`] : []),
+    ...(t.amount !== b.total ? [`Bill total: ${rs(b.total)}`] : []),
     `Paid: ${rs(b.paid)}`, `Is bill ka baqi: ${rs(b.total - b.paid)}`, `Kul baqi: ${rs(Logic.balance(data, b.partyId))}`, '', 'Guaranteed Colour'].join('\n');
 }
 

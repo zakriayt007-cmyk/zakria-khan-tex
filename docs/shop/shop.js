@@ -20,9 +20,12 @@ let cart = [];
 try { cart = JSON.parse(localStorage.getItem('zkt.cart')) || []; } catch {}
 
 const find = id => products.find(p => p.id === id);
-const lineMeters = l => l.unit === 'than' ? l.qty * find(l.id).perThan : l.qty;
+const SUIT = 4; // 1 suit = 4 meter
+const suitPrice = p => Math.round(p.price * SUIT);
+const lineMeters = l => l.qty * SUIT;
 const lineTotal = l => Math.round(lineMeters(l) * find(l.id).price);
-const lineText = l => l.unit === 'than' ? `${l.qty} than (${lineMeters(l)} m)` : `${l.qty} m`;
+const lineText = l => `${l.qty} suit (${lineMeters(l)} m)`;
+const stepper = (key, label, qty) => `<label>${label}<span class="step"><button type="button" data-step="-1">−</button><input data-qty="${esc(key)}" type="number" inputmode="numeric" min="1" step="1" value="${esc(qty)}" required><button type="button" data-step="1">+</button></span></label>`;
 
 function saveCart() {
   try { localStorage.setItem('zkt.cart', JSON.stringify(cart)); } catch {}
@@ -38,7 +41,7 @@ function renderGrid() {
   $('chips').innerHTML = categories.length ? ['', ...categories].map(c => `<button class="chip ${c === category ? 'on' : ''}" data-cat="${esc(c)}">${esc(c || 'Sab')}</button>`).join('') : '';
   $('found').textContent = products.length ? `${list.length} kapray` : '';
   $('grid').innerHTML = list.map(p => `<button class="item" data-open="${esc(p.id)}"><div class="photo">${photo(p)}${p.available ? '' : '<span class="out">Khatam</span>'}</div>
-    <div class="info"><b>${esc(p.name)}</b><small>${esc([p.color, p.category, p.colors?.length ? p.colors.length + ' colour' : ''].filter(Boolean).join(' · '))}</small><span class="price">${rs(p.price)} / meter</span></div></button>`).join('')
+    <div class="info"><b>${esc(p.name)}</b><small>${esc([p.color, p.category, p.colors?.length ? p.colors.length + ' colour' : ''].filter(Boolean).join(' · '))}</small><span class="price">${rs(suitPrice(p))} / suit</span></div></button>`).join('')
     || `<div class="empty">${products.length ? 'Is naam ka koi kapra nahi mila.' : 'Naya maal jald aa raha hai.'}</div>`;
 }
 
@@ -58,12 +61,11 @@ function openProduct(id) {
   const colors = p.colors || [];
   show(`<div class="photo" id="big">${photo(p)}</div><div class="body">
     <h2>${esc(p.name)}</h2><div class="muted">${esc([p.color, p.category].filter(Boolean).join(' · '))}</div>
-    <span class="price">${rs(p.price)} / meter</span><p>${esc(p.description)}</p>
+    <span class="price">${rs(suitPrice(p))} / suit</span> <span class="muted">(1 suit = ${SUIT} meter)</span><p>${esc(p.description)}</p>
     ${colors.length ? `<b>Colour chunein (ek se zyada bhi)</b><div class="colours">${colors.map(c => `<button type="button" class="swatch" data-colour="${esc(c.id)}" aria-pressed="false">
       <span class="photo">${photo(c)}${c.available && p.available ? '' : '<span class="out">Khatam</span>'}</span>${esc(c.name)}</button>`).join('')}</div>` : ''}
     ${p.available ? `<form id="add" data-id="${esc(p.id)}">
-      ${p.perThan ? `<label>Kaise chahiye<select name="unit"><option value="meter">Meter</option><option value="than">Poora than (1 than = ${esc(p.perThan)} m)</option></select></label>` : ''}
-      <div id="qtys">${colors.length ? '<p class="muted">Upar se colour par tap karein.</p>' : '<label>Kitna<input name="qty" data-qty="" type="number" inputmode="decimal" min="0.5" step="0.5" value="4" required></label>'}</div>
+      <div id="qtys">${colors.length ? '<p class="muted">Upar se colour par tap karein.</p>' : stepper('', 'Kitne suit', 1)}</div>
       <div class="row"><span>Total</span><b id="total"></b></div>
       <button class="full">Cart mein daalein</button></form>` : '<p><b>Yeh kapra abhi khatam hai.</b></p>'}</div>`);
   updateTotal();
@@ -75,15 +77,15 @@ function toggleColour(button) {
   const p = find(form.dataset.id), c = colour(p, button.dataset.colour);
   if (hasPhoto(c)) $('big').innerHTML = photo(c);
   if (!c.available) return;
-  if (picked.has(c.id)) picked.delete(c.id); else picked.set(c.id, 4);
+  if (picked.has(c.id)) picked.delete(c.id); else picked.set(c.id, 1);
   button.classList.toggle('on', picked.has(c.id));
   button.setAttribute('aria-pressed', picked.has(c.id));
-  $('qtys').innerHTML = [...picked].map(([id, qty]) => `<label>${esc(colour(p, id).name)} - kitna<input data-qty="${esc(id)}" type="number" inputmode="decimal" min="0.5" step="0.5" value="${esc(qty)}" required></label>`).join('')
+  $('qtys').innerHTML = [...picked].map(([id, qty]) => stepper(id, esc(colour(p, id).name) + ' - kitne suit', qty)).join('')
     || '<p class="muted">Upar se colour par tap karein.</p>';
   updateTotal();
 }
 
-const formLines = form => [...form.querySelectorAll('[data-qty]')].map(i => ({ id: form.dataset.id, color: i.dataset.qty, qty: +i.value || 0, unit: form.unit?.value || 'meter' }));
+const formLines = form => [...form.querySelectorAll('[data-qty]')].map(i => ({ id: form.dataset.id, color: i.dataset.qty, qty: Math.max(0, Math.floor(+i.value || 0)), unit: 'suit' }));
 
 function updateTotal(e) {
   if (e?.target.dataset.qty) picked.set(e.target.dataset.qty, e.target.value);
@@ -94,7 +96,7 @@ function updateTotal(e) {
 function openCart() {
   const sum = subtotal();
   show(`<div class="body"><h2>Aap ka Cart</h2>
-    ${cart.map((l, i) => `<div class="row"><div><b>${esc(lineName(l))}</b><div class="muted">${lineText(l)} × ${rs(find(l.id).price)}</div></div><div><b>${rs(lineTotal(l))}</b> <button class="chip" data-remove="${i}">✕</button></div></div>`).join('')}
+    ${cart.map((l, i) => `<div class="row"><div><b>${esc(lineName(l))}</b><div class="muted">${lineText(l)} × ${rs(suitPrice(find(l.id)))}</div></div><div><b>${rs(lineTotal(l))}</b> <button class="chip" data-remove="${i}">✕</button></div></div>`).join('')}
     ${!cart.length ? '<p class="muted">Cart khali hai.</p>' : `<button class="chip" data-close>+ Aur kapray dekhein</button>
     ${delivery() ? `<div class="row"><span>Kapron ka total</span><span>${rs(sum)}</span></div><div class="row"><span>Delivery fee</span><span>${rs(delivery())}</span></div>` : ''}
     <div class="row"><b>Total</b><b>${rs(sum + delivery())}</b></div>
@@ -111,6 +113,12 @@ function openCart() {
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-open],[data-cat],[data-close],[data-remove],[data-colour]');
   if (e.target === $('sheet')) return $('sheet').close();
+  const step = e.target.closest('[data-step]');
+  if (step) {
+    const input = step.parentElement.querySelector('input');
+    input.value = Math.max(1, (Math.floor(+input.value) || 0) + Number(step.dataset.step));
+    return updateTotal({ target: input });
+  }
   if (!t) return;
   if (t.dataset.colour) toggleColour(t);
   if (t.dataset.open) openProduct(t.dataset.open);
@@ -142,7 +150,8 @@ $('sheet').addEventListener('submit', e => {
   if (!shop.orders?.url) return window.open(link, '_blank');
   sendOrder(form, link, {
     ...v, total, delivery: delivery(),
-    items: cart.map(l => ({ name: lineName(l), qty: lineText(l), amount: lineTotal(l) }))
+    items: cart.map(l => ({ name: lineName(l), qty: lineText(l), amount: lineTotal(l),
+      id: l.id, colour: l.color ? colour(find(l.id), l.color).name : '', suits: l.qty, meters: lineMeters(l), price: find(l.id).price }))
   });
 });
 
@@ -174,7 +183,7 @@ fetch('catalog.json', { cache: 'no-cache' })
     products = (c.products || []).filter(p => p && p.id && p.name && p.price > 0);
     cart = cart.filter(l => {
       const p = find(l.id);
-      if (!p?.available || (l.unit === 'than' && !p.perThan)) return false;
+      if (!p?.available || l.unit !== 'suit') return false;
       return p.colors?.length ? !!colour(p, l.color)?.available : !l.color;
     });
     saveCart();

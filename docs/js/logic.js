@@ -3,7 +3,7 @@
 const Logic = {
   round(n) { return Math.round(n * 100) / 100; },
   amount(m) { return Math.round(m.qty * m.price); },
-  net(m) { return Logic.amount(m) - (m.disc || 0); }, // discount ke baad
+  net(m) { return Logic.amount(m) - (m.disc || 0) + (m.fee || 0); }, // discount ke baad, delivery samet
   // "22+25.5+23" -> { meter: 70.5, parts: 3 }; ghalat likha ho to null
   parseMeters(text) {
     const parts = String(text).split(/[+,\s]+/).filter(Boolean);
