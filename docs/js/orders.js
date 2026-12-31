@@ -103,7 +103,7 @@ async function signIn(body, grant) {
 
 async function ordersApi(query, method = 'GET', body, again = true) {
   const s = data.shop;
-  const r = await fetch(`${s.ordersUrl}/rest/v1/orders${query}`, { method, cache: 'no-store',
+  const r = await fetch(`${s.ordersUrl}/rest/v1/orders${query}`, { method, cache: 'no-store', keepalive: method !== 'GET', // WhatsApp khulne par bhi save ho
     headers: { apikey: s.ordersKey, Authorization: 'Bearer ' + session().token, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
   if (r.status === 401 && again) { // login purana ho gaya, khud naya karein
     try { await signIn({ refresh_token: session().refresh }, 'refresh_token'); }
@@ -119,6 +119,16 @@ async function loadOrders() {
   catch { orderError = 'Orders load nahi huay. Internet aur setup check karein.'; orderList = orderList || []; }
   if (page === 'orders') render();
 }
+
+// Customer ke liye "order mukammal" ka message
+const intlPhone = text => {
+  let p = String(text).replace(/\D/g, '');
+  if (p.startsWith('00')) p = p.slice(2); else if (p.startsWith('0')) p = '92' + p.slice(1);
+  return p;
+};
+const doneText = o => `Assalam o alaikum ${o.name}, aap ka order #${o.id} (${rs(Number(o.total) || 0)}) mukammal ho gaya hai. Shukriya! - Zakria Khan Tex`;
+const waLink = (o, text) => `https://wa.me/${intlPhone(o.phone)}${text ? '?text=' + encodeURIComponent(text) : ''}`;
+const smsLink = o => `sms:+${intlPhone(o.phone)}?&body=${encodeURIComponent(doneText(o))}`;
 
 function orders() {
   const s = data.shop || {};
@@ -143,15 +153,16 @@ function orders() {
     <button data-act="ordersload">Refresh</button> <button class="ghost" data-act="orderslogout">Logout</button>
     ${orderError ? `<div class="card low">${esc(orderError)}</div>` : ''}
     ${orderList.map(o => {
-      let phone = String(o.phone).replace(/\D/g, '');
-      if (phone.startsWith('00')) phone = phone.slice(2); else if (phone.startsWith('0')) phone = '92' + phone.slice(1);
       return `<div class="card ${o.status === 'new' ? 'total' : ''}">
       <div class="row"><b>#${esc(o.id)} ${esc(o.name)}</b><span class="muted">${esc(new Date(o.created_at).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' }))}</span></div>
       <div class="muted">${[o.phone, o.city, o.address].map(esc).join(' · ')}</div>
       ${(Array.isArray(o.items) ? o.items : []).map(i => `<div class="row entry"><span>${esc(i.name)}<br><small class="muted">${esc(i.qty)}</small></span><span>${rs(Number(i.amount) || 0)}</span></div>`).join('')}
       ${Number(o.delivery) ? row('Delivery', rs(Number(o.delivery))) : ''}${row('Total', rs(Number(o.total) || 0))}
-      <a href="https://wa.me/${phone}" target="_blank" rel="noopener">WhatsApp</a>
-      ${o.status === 'new' ? `<button class="ghost" data-act="orderdone" data-id="${esc(o.id)}">Mukammal</button>` : '<span class="muted">✔ Mukammal</span>'}
+      ${o.status === 'new'
+        ? `<a href="${esc(waLink(o))}" target="_blank" rel="noopener">WhatsApp</a>
+      <button class="ghost" data-act="orderdone" data-id="${esc(o.id)}">Mukammal</button>`
+        : `<span class="muted">✔ Mukammal. Message:</span>
+      <a href="${esc(waLink(o, doneText(o)))}" target="_blank" rel="noopener">WhatsApp</a> · <a href="${esc(smsLink(o))}">SMS</a>`}
       <button class="ghost" data-act="orderdel" data-id="${esc(o.id)}">X</button></div>`;
     }).join('') || empty('Abhi koi order nahi')}
     <p class="muted">Order par kaam karne se pehle rate check kar lein.</p>`;
@@ -162,6 +173,9 @@ async function orderAction(act, id) {
   if (act === 'orderslogout') { secret.set('khantex.orders', ''); orderList = null; return render(); }
   if (act === 'ordersreset') { data.shop = { ...data.shop, ordersUrl: '', ordersKey: '' }; return commit(); }
   if (act === 'orderdel' && !confirm('Order delete karein?')) return;
+  const order = (orderList || []).find(o => String(o.id) === id);
+  // tap ke foran baad kholna zaroori hai, warna iPhone rok deta hai
+  if (act === 'orderdone' && order) window.open(waLink(order, doneText(order)), '_blank');
   try { await ordersApi('?id=eq.' + Number(id), act === 'orderdel' ? 'DELETE' : 'PATCH', act === 'orderdel' ? undefined : { status: 'done' }); }
   catch { alert('Nahi ho saka. Internet check karein.'); }
   loadOrders();

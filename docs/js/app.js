@@ -1,4 +1,4 @@
-const VERSION = 'v11'; // header mein dikhta hai, taake pata chale naya version chal raha hai
+const VERSION = 'v12'; // header mein dikhta hai, taake pata chale naya version chal raha hai
 let data = Storage.empty();
 let page = 'home';
 let editing = null; // jis record ko badal rahe hain
