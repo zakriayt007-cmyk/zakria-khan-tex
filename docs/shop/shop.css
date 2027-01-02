@@ -46,4 +46,6 @@ dialog::backdrop{background:#0009}
 .step{display:flex;gap:8px;align-items:center}
 .step button{width:48px;flex:none;font-size:22px;margin:0}
 .step input{text-align:center;margin:0}
-.account{white-space:pre-wrap;font-weight:700;background:#f4f1e8;border-radius:8px;padding:10px;user-select:all}
+.account{background:#f4f1e8;border-radius:8px;padding:10px;margin-bottom:10px}
+.account small{display:block}
+.account b{display:block;margin-bottom:8px;user-select:all;overflow-wrap:anywhere}

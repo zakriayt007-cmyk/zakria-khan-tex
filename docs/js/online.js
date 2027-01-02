@@ -45,7 +45,10 @@ function online() {
     ${field('address', 'Dukaan ka pata', s.address)}
     ${field('delivery', 'Delivery fee (Rs). Free ho to khali chhorein', s.delivery || '', 'type="number" inputmode="numeric" min="0" step="1"')}
     ${field('note', 'Delivery / payment ki baat', s.note, 'placeholder="Misal: 3-4 din mein delivery"')}
-    ${field('payInfo', 'Online payment ka account (website par sab ko nazar aayega). Khali = sirf Cash on delivery', s.payInfo, 'maxlength="150" placeholder="Easypaisa 03XX XXXXXXX (Naam)"')}
+    <p class="muted">Online payment ka account (website par sab ko nazar aayega). Naam ya number khali ho to sirf Cash on delivery.</p>
+    ${field('payBank', 'Bank / Easypaisa / JazzCash', s.payBank, 'maxlength="60" placeholder="Easypaisa"')}
+    ${field('payName', 'Account ka naam', s.payName, 'maxlength="80"')}
+    ${field('payNumber', 'Account number', s.payNumber, 'maxlength="40" autocomplete="off"')}
     <button class="full">Tafseel save karein</button>
   </form>
   <h2>Kapray online dikhayein</h2>
@@ -132,7 +135,7 @@ async function buildCatalog() {
   }
   const s = data.shop || {};
   const orders = s.ordersUrl && publicKey(s.ordersKey) ? { url: s.ordersUrl, key: s.ordersKey } : null;
-  return { shop: { orders, name: 'Zakria Khan Tex', whatsapp: s.whatsapp || '', address: s.address || '', note: s.note || '', delivery: Number(s.delivery) || 0, payInfo: s.payInfo || '' }, products };
+  return { shop: { orders, name: 'Zakria Khan Tex', whatsapp: s.whatsapp || '', address: s.address || '', note: s.note || '', delivery: Number(s.delivery) || 0, payBank: s.payBank || '', payName: s.payName || '', payNumber: s.payNumber || '' }, products };
 }
 
 async function downloadCatalog() {

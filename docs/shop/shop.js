@@ -11,6 +11,7 @@ const waNumber = text => {
 const colour = (p, id) => (p.colors || []).find(c => c.id === id);
 const lineName = l => find(l.id).name + (l.color ? ' - ' + colour(find(l.id), l.color).name : find(l.id).color ? ' (' + find(l.id).color + ')' : '');
 const subtotal = () => cart.reduce((n, l) => n + lineTotal(l), 0);
+const canPayOnline = () => !!(shop.payName && shop.payNumber);
 const delivery = () => Math.max(0, Number(shop.delivery) || 0);
 const hasPhoto = p => /^(data:image\/|p\/[a-f0-9]+\.jpg$)/.test(p.photo || '');
 const photo = p => hasPhoto(p) ? `<img src="${esc(p.photo)}" alt="${esc(p.name)}" loading="lazy">` : esc(p.name.slice(0, 2).toUpperCase());
@@ -105,8 +106,8 @@ function openCart() {
       <label>Phone<input name="phone" type="tel" required></label>
       <label>City<input name="city" required></label>
       <label>Pata<textarea name="address" rows="2" required></textarea></label>
-      <label>Payment ka tareeqa<select name="pay" id="pay"><option value="cod">Cash on delivery (maal milne par paise)</option>${shop.payInfo ? '<option value="online">Online payment (bank / Easypaisa / JazzCash)</option>' : ''}</select></label>
-      ${shop.payInfo ? `<div id="payBox" hidden><p>Is account mein <b>${rs(sum + delivery())}</b> bhejein:</p><p class="account">${esc(shop.payInfo)}</p>
+      <label>Payment ka tareeqa<select name="pay" id="pay"><option value="cod">Cash on delivery (maal milne par paise)</option>${canPayOnline() ? '<option value="online">Online payment (bank / Easypaisa / JazzCash)</option>' : ''}</select></label>
+      ${canPayOnline() ? `<div id="payBox" hidden><p>Is account mein <b>${rs(sum + delivery())}</b> bhejein:</p><div class="account">${[['Bank', shop.payBank], ['Account ka naam', shop.payName], ['Account number', shop.payNumber]].filter(x => x[1]).map(([label, value]) => `<small class="muted">${label}</small><b>${esc(value)}</b>`).join('')}</div>
         <label>Transaction ID (TID)<input name="trx" maxlength="40"></label></div>` : ''}
       <button class="full">${shop.orders?.url ? 'Order karein' : 'WhatsApp par order bhejein'}</button>
       <p class="muted">${shop.orders?.url ? '' : 'WhatsApp khulega, wahan "Send" dabayein. '}Dukaan order, delivery aur payment confirm karegi.</p></form>`
