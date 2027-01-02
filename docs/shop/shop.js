@@ -105,6 +105,9 @@ function openCart() {
       <label>Phone<input name="phone" type="tel" required></label>
       <label>City<input name="city" required></label>
       <label>Pata<textarea name="address" rows="2" required></textarea></label>
+      <label>Payment ka tareeqa<select name="pay" id="pay"><option value="cod">Cash on delivery (maal milne par paise)</option>${shop.payInfo ? '<option value="online">Online payment (bank / Easypaisa / JazzCash)</option>' : ''}</select></label>
+      ${shop.payInfo ? `<div id="payBox" hidden><p>Is account mein <b>${rs(sum + delivery())}</b> bhejein:</p><p class="account">${esc(shop.payInfo)}</p>
+        <label>Transaction ID (TID)<input name="trx" maxlength="40"></label></div>` : ''}
       <button class="full">${shop.orders?.url ? 'Order karein' : 'WhatsApp par order bhejein'}</button>
       <p class="muted">${shop.orders?.url ? '' : 'WhatsApp khulega, wahan "Send" dabayein. '}Dukaan order, delivery aur payment confirm karegi.</p></form>`
       : '<p class="muted">Online order abhi shuru nahi hua.</p>'}`}</div>`);
@@ -130,6 +133,12 @@ $('cartBtn').onclick = openCart;
 $('search').oninput = renderGrid;
 $('sort').onchange = renderGrid;
 $('sheet').addEventListener('input', updateTotal);
+$('sheet').addEventListener('change', e => {
+  if (e.target.id !== 'pay' || !$('payBox')) return;
+  const online = e.target.value === 'online';
+  $('payBox').hidden = !online;
+  $('payBox').querySelector('input').required = online;
+});
 $('sheet').addEventListener('submit', e => {
   e.preventDefault();
   const form = e.target, v = Object.fromEntries(new FormData(form));
@@ -144,14 +153,18 @@ $('sheet').addEventListener('submit', e => {
     return openCart();
   }
   const total = subtotal() + delivery();
+  const trx = v.pay === 'online' ? String(v.trx || '').trim() : '';
+  const payment = v.pay === 'online' ? `Online payment (TID: ${trx})` : 'Cash on delivery';
   const text = [`*Naya order - ${shop.name}*`, '', ...cart.map((l, i) => `${i + 1}. ${lineName(l)}: ${lineText(l)} = ${rs(lineTotal(l))}`),
-    '', ...(delivery() ? [`Kapron ka total: ${rs(subtotal())}`, `Delivery fee: ${rs(delivery())}`] : []), `Total: ${rs(total)}`, '', `Naam: ${v.name}`, `Phone: ${v.phone}`, `City: ${v.city}`, `Pata: ${v.address}`].join('\n');
+    '', ...(delivery() ? [`Kapron ka total: ${rs(subtotal())}`, `Delivery fee: ${rs(delivery())}`] : []), `Total: ${rs(total)}`, `Payment: ${payment}`, '', `Naam: ${v.name}`, `Phone: ${v.phone}`, `City: ${v.city}`, `Pata: ${v.address}`].join('\n');
   const link = `https://wa.me/${waNumber(shop.whatsapp)}?text=${encodeURIComponent(text)}`;
   if (!shop.orders?.url) return window.open(link, '_blank');
   sendOrder(form, link, {
     ...v, total, delivery: delivery(),
     items: cart.map(l => ({ name: lineName(l), qty: lineText(l), amount: lineTotal(l),
       id: l.id, colour: l.color ? colour(find(l.id), l.color).name : '', suits: l.qty, meters: lineMeters(l), price: find(l.id).price }))
+      // payment ki baat pehli cheez ke saath jati hai (database mein alag khana nahi chahiye)
+      .map((item, n) => n ? item : { ...item, pay: v.pay, trx })
   });
 });
 
@@ -168,7 +181,7 @@ async function sendOrder(form, link, order) {
     });
     if (!r.ok) throw new Error();
     cart = []; saveCart();
-    show(`<div class="body"><h2>Shukriya! Order mil gaya.</h2><p>Dukaan aap se phone par rabta karegi.</p>${whatsapp}<p class="muted">WhatsApp par bhejna zaroori nahi.</p></div>`);
+    show(`<div class="body"><h2>Shukriya! Order mil gaya.</h2><p>Dukaan aap se phone par rabta karegi.</p>${order.pay === 'online' ? '<p>Payment ka screenshot WhatsApp par bhej dein.</p>' : ''}${whatsapp}${order.pay === 'online' ? '' : '<p class="muted">WhatsApp par bhejna zaroori nahi.</p>'}</div>`);
   } catch {
     button.disabled = false;
     button.textContent = 'Dobara koshish karein';

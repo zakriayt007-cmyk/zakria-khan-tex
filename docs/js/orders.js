@@ -162,6 +162,12 @@ const doneText = o => `Assalam o alaikum ${o.name}, aap ka order #${o.id} (${rs(
 const waLink = (o, text) => `https://wa.me/${intlPhone(o.phone)}${text ? '?text=' + encodeURIComponent(text) : ''}`;
 const smsLink = o => `sms:+${intlPhone(o.phone)}?&body=${encodeURIComponent(doneText(o))}`;
 
+const paymentLine = o => {
+  const first = o.items?.[0];
+  if (first?.pay === 'online') return `<div class="card low">Online payment · TID: <b>${esc(first.trx)}</b><br><small>Maal bhejne se pehle apne account mein raqam check karein.</small></div>`;
+  return first?.pay === 'cod' ? row('Payment', 'Cash on delivery') : '';
+};
+
 function orders() {
   const s = data.shop || {};
   if (!s.ordersUrl) return `<h2>Online Orders</h2>
@@ -190,6 +196,7 @@ function orders() {
       <div class="muted">${[o.phone, o.city, o.address].map(esc).join(' · ')}</div>
       ${(Array.isArray(o.items) ? o.items : []).map(i => `<div class="row entry"><span>${esc(i.name)}<br><small class="muted">${esc(i.qty)}</small></span><span>${rs(Number(i.amount) || 0)}</span></div>`).join('')}
       ${Number(o.delivery) ? row('Delivery', rs(Number(o.delivery))) : ''}${row('Total', rs(Number(o.total) || 0))}
+      ${paymentLine(o)}
       ${o.status === 'new'
         ? `<a href="${esc(waLink(o))}" target="_blank" rel="noopener">WhatsApp</a>
       <br><button data-act="orderpaid" data-id="${esc(o.id)}">Mukammal · paisay mil gaye</button>

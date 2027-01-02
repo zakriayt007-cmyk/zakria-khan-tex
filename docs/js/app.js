@@ -1,4 +1,4 @@
-const VERSION = 'v13'; // header mein dikhta hai, taake pata chale naya version chal raha hai
+const VERSION = 'v14'; // header mein dikhta hai, taake pata chale naya version chal raha hai
 let data = Storage.empty();
 let page = 'home';
 let editing = null; // jis record ko badal rahe hain
@@ -404,7 +404,7 @@ view.addEventListener('submit', e => {
     if (m.paid > Logic.amount(m)) return alert('Paid raqam total se zyada hai.');
     data.moves.push(m);
   } else if (kind === 'shop') {
-    data.shop = { ...data.shop, whatsapp: v.whatsapp, address: v.address, note: v.note, delivery: Number(v.delivery) || 0 };
+    data.shop = { ...data.shop, whatsapp: v.whatsapp, address: v.address, note: v.note, delivery: Number(v.delivery) || 0, payInfo: v.payInfo };
     alert('Tafseel save ho gayi.');
   } else if (kind === 'sline') {
     const q = Logic.quantity(v);
