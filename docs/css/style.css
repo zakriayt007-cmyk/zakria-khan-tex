@@ -67,3 +67,8 @@ h2.row{align-items:baseline}
 .colour .thumb{width:70px;height:88px}
 textarea{width:100%;font:12px monospace}
 details ol,.card ol{padding-left:20px}
+button.webtile{background:#fff;color:inherit;padding:6px;border-radius:12px;text-align:left;display:flex;flex-direction:column;gap:2px;box-shadow:0 1px 4px #0001;margin:0}
+.webtile .pic{position:relative;display:flex;align-items:center;justify-content:center;aspect-ratio:4/5;background:#eceade;border-radius:8px;overflow:hidden;font-size:28px}
+.webtile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.webtile img[hidden]{display:none}
+details.card summary{font-weight:700}

@@ -35,24 +35,8 @@ async function shrink(file, max = 900) {
   } finally { if (typeof file !== 'string') URL.revokeObjectURL(url); }
 }
 
-function online() {
-  const s = data.shop || {};
-  return `<h2>Online Shop</h2>
-  <div class="card">Customer wali website: <a href="shop/" target="_blank">Dukaan kholein</a>
-    <p class="muted">1) Dukaan ki tafseel aur kapron ki photo save karein. 2) <b>Shop file banayein</b>. 3) Woh file GitHub par upload karein.</p></div>
-  <form class="card" data-form="shop">
-    ${field('whatsapp', 'Order wala WhatsApp number', s.whatsapp, 'type="tel" placeholder="03XX XXXXXXX" required')}
-    ${field('address', 'Dukaan ka pata', s.address)}
-    ${field('delivery', 'Delivery fee (Rs). Free ho to khali chhorein', s.delivery || '', 'type="number" inputmode="numeric" min="0" step="1"')}
-    ${field('note', 'Delivery / payment ki baat', s.note, 'placeholder="Misal: 3-4 din mein delivery"')}
-    <p class="muted">Online payment ka account (website par sab ko nazar aayega). Naam ya number khali ho to sirf Cash on delivery.</p>
-    ${field('payBank', 'Bank / Easypaisa / JazzCash', s.payBank, 'maxlength="60" placeholder="Easypaisa"')}
-    ${field('payName', 'Account ka naam', s.payName, 'maxlength="80"')}
-    ${field('payNumber', 'Account number', s.payNumber, 'maxlength="40" autocomplete="off"')}
-    <button class="full">Tafseel save karein</button>
-  </form>
-  <h2>Kapray online dikhayein</h2>
-  ${data.items.map(i => `<form class="card" data-form="web" data-id="${i.id}">
+// Ek kapre ki tafseel (photo, colour)
+const webForm = i => `<form class="card" data-form="web" data-id="${i.id}">
     <div class="row"><b>${esc(itemLabel(i))}</b><span>${rs(i.price)}/m</span></div>
     <label class="check"><input type="checkbox" name="show" ${i.online ? 'checked' : ''}> Website par dikhayein</label>
     <img class="thumb" data-photo="${i.id}" alt="" hidden>
@@ -66,25 +50,55 @@ function online() {
     </fieldset>
     ${field('category', 'Category (Lawn, Cotton, Wash & Wear...)', i.category)}
     ${field('description', 'Tafseel', i.description)}
-    <button class="full">Save</button></form>`).join('') || empty('Pehle New Product add karein.')}
-  <div class="card"><button class="full" data-act="publish">Online karein</button><p id="publishStatus" class="muted"></p>
+    <button class="full">Save</button></form>`;
+
+let webItem = ''; // jo kapra khula hua hai
+
+// Customer ki tarah: sirf main photo, tap karne par tafseel
+function online() {
+  const s = data.shop || {};
+  const open = data.items.find(i => i.id === webItem);
+  if (open) return `<button class="ghost" data-act="webclose">← Sab kapray</button>${webForm(open)}`;
+  const tiles = data.items.map(i => `<button class="webtile" data-act="webopen" data-id="${i.id}">
+    <span class="pic">${esc(i.name.slice(0, 2).toUpperCase())}<img data-photo="${i.id}" ${i.colors?.[0] ? `data-fallback="c:${i.colors[0].id}"` : ''} alt="" hidden></span>
+    <b>${esc(itemLabel(i))}</b><span class="muted">${rs(i.price)}/m · ${i.online ? '✔ Website par' : 'Band'}</span></button>`).join('');
+  return `<h2>Online Shop</h2>
+  <div class="card">Customer wali website: <a href="shop/" target="_blank">Dukaan kholein</a>
+    <p class="muted">Kapre par tap karke photo aur colour badlein, Save karein, phir <b>Online karein</b>.</p></div>
+  ${tiles ? `<div class="grid">${tiles}</div>` : empty('Pehle New Product add karein.')}
+  <div class="card"><button class="full" data-act="publish">Online karein</button><p id="publishStatus" class="muted"></p></div>
+  <details class="card" ${s.whatsapp ? '' : 'open'}><summary>Dukaan ki tafseel, delivery aur payment</summary>
+  <form data-form="shop">
+    ${field('whatsapp', 'Order wala WhatsApp number', s.whatsapp, 'type="tel" placeholder="03XX XXXXXXX" required')}
+    ${field('address', 'Dukaan ka pata', s.address)}
+    ${field('delivery', 'Delivery fee (Rs). Free ho to khali chhorein', s.delivery || '', 'type="number" inputmode="numeric" min="0" step="1"')}
+    ${field('note', 'Delivery / payment ki baat', s.note, 'placeholder="Misal: 3-4 din mein delivery"')}
+    <p class="muted">Online payment ka account (website par sab ko nazar aayega). Naam ya number khali ho to sirf Cash on delivery.</p>
+    ${field('payBank', 'Bank / Easypaisa / JazzCash', s.payBank, 'maxlength="60" placeholder="Easypaisa"')}
+    ${field('payName', 'Account ka naam', s.payName, 'maxlength="80"')}
+    ${field('payNumber', 'Account number', s.payNumber, 'maxlength="40" autocomplete="off"')}
+    <button class="full">Tafseel save karein</button>
+  </form></details>
+  <details class="card" ${secret.get('khantex.github') ? '' : 'open'}><summary>GitHub token</summary>
     <form data-form="token">${field('token', secret.get('khantex.github') ? 'GitHub token (save hai; badalna ho to naya daalein)' : 'GitHub token', '', 'type="password" autocomplete="off"')}
     <button class="ghost full">Token save karein</button></form>
     <details><summary>Token kaise banayein (ek dafa)</summary><ol>
       <li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub token page</a> kholein.</li>
       <li>Repository access: <b>Only select repositories</b> → zakria-khan-tex.</li>
       <li>Permissions: <b>Contents → Read and write</b>.</li>
-      <li><b>Generate token</b>, copy karke upar paste karein. Kisi ko na bhejein.</li></ol></details></div>
-  <div class="card"><b>Purana tareeqa (file khud upload)</b><button class="ghost full" data-act="catalog">Shop file banayein (catalog.json)</button>
+      <li><b>Generate token</b>, copy karke upar paste karein. Kisi ko na bhejein.</li></ol></details></details>
+  <details class="card"><summary>Purana tareeqa (file khud upload)</summary>
+    <button class="ghost full" data-act="catalog">Shop file banayein (catalog.json)</button>
     <p class="muted">Phir yahan upload karein (file ka naam <b>catalog.json</b> hi ho), aur "Commit changes" dabayein:</p>
     <a href="https://github.com/zakriayt007-cmyk/zakria-khan-tex/upload/main/docs/shop" target="_blank" rel="noopener">GitHub upload page</a>
-    <p class="muted">Price ya stock badalne par nayi file bana kar dobara upload karein.</p></div>`;
+    <p class="muted">Price ya stock badalne par nayi file bana kar dobara upload karein.</p></details>`;
 }
 
 // Photo list screen par aane ke baad lagayein
 function showPhotos() {
   view.querySelectorAll('[data-photo]').forEach(async img => {
-    const src = await Photos.get(img.dataset.photo).catch(() => null);
+    const get = key => key ? Photos.get(key).catch(() => null) : null;
+    const src = await get(img.dataset.photo) || await get(img.dataset.fallback);
     if (src) { img.src = src; img.hidden = false; }
   });
 }

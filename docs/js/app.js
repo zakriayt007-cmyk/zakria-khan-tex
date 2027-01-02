@@ -1,4 +1,4 @@
-const VERSION = 'v15'; // header mein dikhta hai, taake pata chale naya version chal raha hai
+const VERSION = 'v16'; // header mein dikhta hai, taake pata chale naya version chal raha hai
 let data = Storage.empty();
 let page = 'home';
 let editing = null; // jis record ko badal rahe hain
@@ -33,11 +33,11 @@ async function commit() {
 
 // Phone ka back button pichle page par le jaye
 function remember(next) { if (next !== page) history.pushState({ page: next }, ''); }
-window.addEventListener('popstate', e => { page = e.state?.page || 'home'; editing = null; openBill = null; openBuy = null; payFor = ''; render(); });
+window.addEventListener('popstate', e => { page = e.state?.page || 'home'; webItem = e.state?.web || ''; editing = null; openBill = null; openBuy = null; payFor = ''; render(); });
 
 function go(next) {
   remember(next);
-  page = next; editing = null; openBill = null; openBuy = null; payFor = '';
+  page = next; webItem = ''; editing = null; openBill = null; openBuy = null; payFor = '';
   render(); scrollTo(0, 0);
 }
 
@@ -556,6 +556,8 @@ view.addEventListener('click', e => {
   if (act === 'print') window.print();
   if (act === 'catalog') downloadCatalog();
   if (act === 'publish') publishShop();
+  if (act === 'webopen') { history.pushState({ page: 'online', web: id }, ''); webItem = id; render(); scrollTo(0, 0); }
+  if (act === 'webclose') history.back();
   if (act.startsWith('order')) orderAction(act, id);
   if (act === 'delcolour') deleteColour(id, button.dataset.colour);
   if (act === 'whatsapp') {
