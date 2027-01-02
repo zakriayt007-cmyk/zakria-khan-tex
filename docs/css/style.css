@@ -72,3 +72,5 @@ button.webtile{background:#fff;color:inherit;padding:6px;border-radius:12px;text
 .webtile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .webtile img[hidden]{display:none}
 details.card summary{font-weight:700}
+.settings{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.settings button.tile{min-height:64px;font-size:14px;padding:6px}

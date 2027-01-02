@@ -1,4 +1,4 @@
-const VERSION = 'v16'; // header mein dikhta hai, taake pata chale naya version chal raha hai
+const VERSION = 'v17'; // header mein dikhta hai, taake pata chale naya version chal raha hai
 let data = Storage.empty();
 let page = 'home';
 let editing = null; // jis record ko badal rahe hain
@@ -404,8 +404,9 @@ view.addEventListener('submit', e => {
     if (m.paid > Logic.amount(m)) return alert('Paid raqam total se zyada hai.');
     data.moves.push(m);
   } else if (kind === 'shop') {
-    data.shop = { ...data.shop, whatsapp: v.whatsapp, address: v.address, note: v.note, delivery: Number(v.delivery) || 0, payBank: v.payBank, payName: v.payName, payNumber: v.payNumber };
-    alert('Tafseel save ho gayi.');
+    data.shop = { ...data.shop, ...v }; // har setting page apne khane badalta hai
+    data.shop.delivery = Number(data.shop.delivery) || 0;
+    alert('Save ho gaya. Website par lagane ke liye "Online karein" dabayein.');
   } else if (kind === 'sline') {
     const q = Logic.quantity(v);
     if (!q || !(q.qty > 0)) return alert(meterError);

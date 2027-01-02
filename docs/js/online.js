@@ -52,11 +52,28 @@ const webForm = i => `<form class="card" data-form="web" data-id="${i.id}">
     ${field('description', 'Tafseel', i.description)}
     <button class="full">Save</button></form>`;
 
-let webItem = ''; // jo kapra khula hua hai
+let webItem = ''; // jo kapra ya setting khuli hui hai
+
+const shopSettings = {
+  'set:info': ['Dukaan ki tafseel', s => field('whatsapp', 'Order wala WhatsApp number', s.whatsapp, 'type="tel" placeholder="03XX XXXXXXX" required')
+    + field('address', 'Dukaan ka pata', s.address)],
+  'set:pay': ['Payment', s => `<p class="muted">Online payment ka account (website par sab ko nazar aayega). Naam ya number khali ho to sirf Cash on delivery.</p>`
+    + field('payBank', 'Bank / Easypaisa / JazzCash', s.payBank, 'maxlength="60" placeholder="Easypaisa"')
+    + field('payName', 'Account ka naam', s.payName, 'maxlength="80"')
+    + field('payNumber', 'Account number', s.payNumber, 'maxlength="40" autocomplete="off"')],
+  'set:delivery': ['Delivery', s => field('delivery', 'Delivery fee (Rs). Free ho to khali chhorein', s.delivery || '', 'type="number" inputmode="numeric" min="0" step="1"')
+    + field('note', 'Delivery ki baat', s.note, 'placeholder="Misal: 3-4 din mein delivery"')]
+};
 
 // Customer ki tarah: sirf main photo, tap karne par tafseel
 function online() {
   const s = data.shop || {};
+  if (shopSettings[webItem]) {
+    const [title, fields] = shopSettings[webItem];
+    return `<button class="ghost" data-act="webclose">← Online Shop</button><h2>${title}</h2>
+    <form class="card" data-form="shop">${fields(s)}<button class="full">Save</button></form>
+    <p class="muted">Save ke baad Online Shop mein <b>Online karein</b> dabayein, tab website par badlega.</p>`;
+  }
   const open = data.items.find(i => i.id === webItem);
   if (open) return `<button class="ghost" data-act="webclose">← Sab kapray</button>${webForm(open)}`;
   const tiles = data.items.map(i => `<button class="webtile" data-act="webopen" data-id="${i.id}">
@@ -65,20 +82,10 @@ function online() {
   return `<h2>Online Shop</h2>
   <div class="card">Customer wali website: <a href="shop/" target="_blank">Dukaan kholein</a>
     <p class="muted">Kapre par tap karke photo aur colour badlein, Save karein, phir <b>Online karein</b>.</p></div>
+  <div class="settings">${Object.entries(shopSettings).map(([key, [title]]) => `<button class="tile" data-act="webopen" data-id="${key}">${title}</button>`).join('')}</div>
+  <h2>Kapray</h2>
   ${tiles ? `<div class="grid">${tiles}</div>` : empty('Pehle New Product add karein.')}
   <div class="card"><button class="full" data-act="publish">Online karein</button><p id="publishStatus" class="muted"></p></div>
-  <details class="card" ${s.whatsapp ? '' : 'open'}><summary>Dukaan ki tafseel, delivery aur payment</summary>
-  <form data-form="shop">
-    ${field('whatsapp', 'Order wala WhatsApp number', s.whatsapp, 'type="tel" placeholder="03XX XXXXXXX" required')}
-    ${field('address', 'Dukaan ka pata', s.address)}
-    ${field('delivery', 'Delivery fee (Rs). Free ho to khali chhorein', s.delivery || '', 'type="number" inputmode="numeric" min="0" step="1"')}
-    ${field('note', 'Delivery / payment ki baat', s.note, 'placeholder="Misal: 3-4 din mein delivery"')}
-    <p class="muted">Online payment ka account (website par sab ko nazar aayega). Naam ya number khali ho to sirf Cash on delivery.</p>
-    ${field('payBank', 'Bank / Easypaisa / JazzCash', s.payBank, 'maxlength="60" placeholder="Easypaisa"')}
-    ${field('payName', 'Account ka naam', s.payName, 'maxlength="80"')}
-    ${field('payNumber', 'Account number', s.payNumber, 'maxlength="40" autocomplete="off"')}
-    <button class="full">Tafseel save karein</button>
-  </form></details>
   <details class="card" ${secret.get('khantex.github') ? '' : 'open'}><summary>GitHub token</summary>
     <form data-form="token">${field('token', secret.get('khantex.github') ? 'GitHub token (save hai; badalna ho to naya daalein)' : 'GitHub token', '', 'type="password" autocomplete="off"')}
     <button class="ghost full">Token save karein</button></form>
